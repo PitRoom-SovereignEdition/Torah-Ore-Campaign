@@ -1,0 +1,6 @@
+mediapipe>=0.10
+scikit-learn
+numpy
+pillow
+joblib
+flask
