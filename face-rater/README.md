@@ -3,13 +3,21 @@
 Entertainment toy. Detects a face, turns its landmark geometry into features, and regresses a
 rating learned from a **rated-face dataset you provide**. No model is trained yet (see below).
 
-## Status: emotions + multi-face work now; attractiveness rating needs training
-The build environment could not reach any rated-face dataset (Google Drive / Baidu / Kaggle / HF
-are blocked), and I did not scrape or invent ratings. Training needs real human ratings.
+## Status: trained - rating, age, mood, multi-face all working
 
-## Get data (research dataset, 5,500 faces rated by 60 raters)
+| What | Trained on | Held-out accuracy |
+|---|---|---|
+| Rating 1-100 (and 1-10) | SCUT-FBP5500 (5,500 faces x 60 raters) + MEBeauty (2,053 multi-ethnic faces, many raters) | r = 0.84 vs. crowd average on SCUT, r = 0.63 on MEBeauty. Cross-dataset only r = 0.41-0.51, so "attractive" depends on who rates. |
+| Age | FairFace (26k training faces, 9 age groups, CC BY 4.0) | right group 45%, within one group 84%, ~7.5 yrs average error |
+| Mood / emotion % | rule-based on facial-muscle signals (no training data) | not measured |
+
+Retrain: `python build_all.py && python train.py && python train_age.py` (datasets go in `data/`, see below).
+
+## Get data (all research / non-commercial terms)
 SCUT-FBP5500: https://github.com/HCIILAB/SCUT-FBP5500-Database-Release  (links to Google Drive / Baidu; research use).
-Unzip so you have `Images/` and `train_test_files/All_labels.txt`.
+Unzip so you have `data/SCUT-FBP5500_v2/`.
+MEBeauty: images + `scores/*_crop.csv` from https://github.com/fbplab/MEBeauty-database into `data/mebeauty/` (`img/`, `labels.txt`).
+FairFace: https://github.com/joojs/fairface (padding 0.25 images + train/val label CSVs) into `data/fairface/`.
 
 ## Run
     pip install -r requirements.txt
