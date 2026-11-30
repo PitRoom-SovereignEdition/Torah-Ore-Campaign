@@ -47,6 +47,7 @@ function setAll(v){items().forEach(e=>sync(e.dataset.i,v))}
 {% if d.rating %}<h2 style="margin:6px 0">{{d.rating.score_10}}/10 <small>({{d.rating.score_100}}/100)</small></h2>
 <small style="color:#666">model held-out r={{d.rating.model_cv_r}}, n={{d.rating.trained_on}}</small>
 {% else %}<p style="color:#888;margin:6px 0">Rating unavailable - model not trained yet.</p>{% endif %}
+<p style="margin:6px 0">{% if d.age %}<b>Age:</b> ~{{d.age.estimate}} <small style="color:#666">(group {{d.age.group}}, {{d.age.group_conf}}% sure)</small> &nbsp; {% endif %}<b>Mood:</b> {{d.mood}}</p>
 {% for k,v in d.emotions.items() %}<div class=bar><b>{{k}}</b><i><u style="width:{{v}}%"></u></i><span style="width:48px;text-align:right">{{v}}%</span></div>{% endfor %}</div>{% endfor %}
 {% else %}
 <form method=post enctype=multipart/form-data><input type=file name=f accept="image/*" required> <button>Find faces</button></form>
@@ -83,7 +84,7 @@ def analyze():
     sel = {int(x) for x in request.form.getlist("sel")}
     if not sel: return pick_page(t)
     faces, pil = CACHE[t]
-    res = rate.analyze_faces(faces, sel)
+    res = rate.analyze_faces(faces, pil, sel)
     pil = pil.copy(); dr = ImageDraw.Draw(pil); lw = max(2, pil.width // 300)
     for d in res:
         x0, y0, x1, y1 = d["box"]; dr.rectangle((x0, y0, x1, y1), outline=(60, 200, 90), width=lw)

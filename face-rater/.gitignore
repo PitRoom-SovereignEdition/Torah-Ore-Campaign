@@ -3,3 +3,5 @@ model.joblib
 features_cache.npz
 data/
 __pycache__/
+mobilenet_v3_large.tflite
+*.npz

@@ -8,6 +8,9 @@ from mediapipe.tasks.python import vision
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(HERE, "face_landmarker.task")
+EMB_PATH = os.path.join(HERE, "mobilenet_v3_large.tflite")
+EMB_URL = ("https://storage.googleapis.com/mediapipe-models/image_embedder/"
+           "mobilenet_v3_large/float32/latest/mobilenet_v3_large.tflite")
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/"
              "face_landmarker/float16/1/face_landmarker.task")
 
@@ -26,9 +29,30 @@ PAIRS = [(33, 263), (133, 362), (159, 386), (145, 374), (70, 300), (105, 334), (
 
 
 def ensure_model():
-    if not os.path.exists(MODEL_PATH):
-        print("Downloading face landmark model (3.7 MB)...")
-        urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+    for path, url in ((MODEL_PATH, MODEL_URL), (EMB_PATH, EMB_URL)):
+        if not os.path.exists(path):
+            print("Downloading", os.path.basename(path), "...")
+            urllib.request.urlretrieve(url, path)
+
+
+_emb = None
+def embed(pil, box):
+    """1280-d appearance embedding (texture, skin, hair...) of a square crop around the face."""
+    global _emb
+    if _emb is None:
+        ensure_model()
+        _emb = vision.ImageEmbedder.create_from_options(vision.ImageEmbedderOptions(
+            base_options=mp_python.BaseOptions(model_asset_path=EMB_PATH), l2_normalize=True))
+    x0, y0, x1, y1 = box
+    cx, cy, side = (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) * 1.4
+    crop = pil.crop((int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2))).resize((224, 224))
+    r = _emb.embed(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.asarray(crop)))
+    return np.asarray(r.embeddings[0].embedding, dtype=np.float32)
+
+
+def face_vector(face, pil):
+    """Full feature vector for one detected face = geometry + appearance."""
+    return np.concatenate([featurize(face["lm"]), embed(pil, face["box"])])
 
 
 _det = None
