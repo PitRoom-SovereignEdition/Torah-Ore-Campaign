@@ -38,24 +38,68 @@ def _detector():
         ensure_model()
         opts = vision.FaceLandmarkerOptions(
             base_options=mp_python.BaseOptions(model_asset_path=MODEL_PATH),
-            num_faces=1, min_face_detection_confidence=0.3)
+            num_faces=10, min_face_detection_confidence=0.3, output_face_blendshapes=True)
         _det = vision.FaceLandmarker.create_from_options(opts)
     return _det
 
 
-def landmarks(path_or_img):
-    """Return (478,3) array of normalized landmarks, or None if no face found."""
+def _load(path_or_img):
     img = path_or_img if isinstance(path_or_img, Image.Image) else Image.open(path_or_img)
     img = ImageOps.exif_transpose(img).convert("RGB")
-    if max(img.size) > 1024:
-        img.thumbnail((1024, 1024))
+    if max(img.size) > 1600:
+        img.thumbnail((1600, 1600))
+    return img
+
+
+def _run(img, ox=0, oy=0, scale=1.0):
     arr = np.asarray(img)
     res = _detector().detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=arr))
-    if not res.face_landmarks:
-        return None
-    lm = res.face_landmarks[0]
     w, h = img.size
-    return np.array([[p.x * w, p.y * h, p.z * w] for p in lm])
+    out = []
+    for i, lm in enumerate(res.face_landmarks):
+        a = np.array([[p.x * w, p.y * h, p.z * w] for p in lm]) / scale
+        a[:, 0] += ox; a[:, 1] += oy
+        bs = {c.category_name: c.score for c in res.face_blendshapes[i]} if res.face_blendshapes else {}
+        out.append({"lm": a, "bs": bs})
+    return out
+
+
+def detect_faces(path_or_img):
+    """All faces in the photo (left-to-right). Falls back to overlapping zoomed tiles for small faces
+    in group shots. Each item: {'lm': (478,3), 'bs': blendshape dict, 'box': (x0,y0,x1,y1)}."""
+    img = _load(path_or_img)
+    faces = _run(img)
+    W, H = img.size
+    if max(W, H) > 700:                            # zoomed, overlapping tiles catch small faces in group shots
+        T, STEP = 256, 128
+        xs = list(range(0, max(W - T, 0) + 1, STEP)); ys = list(range(0, max(H - T, 0) + 1, STEP))
+        if xs[-1] + T < W: xs.append(max(W - T, 0))
+        if ys[-1] + T < H: ys.append(max(H - T, 0))
+        for y0 in ys:
+            for x0 in xs:
+                tile = img.crop((x0, y0, min(x0 + T, W), min(y0 + T, H)))
+                sc = 640 / max(tile.size)
+                tile = tile.resize((int(tile.width * sc), int(tile.height * sc)), Image.LANCZOS)
+                faces += _run(tile, x0, y0, sc)
+    # de-duplicate (same face found by several passes): keep the larger box when centers coincide
+    for f in faces:
+        x, y = f["lm"][:, 0], f["lm"][:, 1]
+        f["box"] = (float(x.min()), float(y.min()), float(x.max()), float(y.max()))
+    faces.sort(key=lambda f: -(f["box"][2] - f["box"][0]) * (f["box"][3] - f["box"][1]))
+    kept = []
+    for f in faces:
+        cx, cy = (f["box"][0] + f["box"][2]) / 2, (f["box"][1] + f["box"][3]) / 2
+        if not any(k["box"][0] < cx < k["box"][2] and k["box"][1] < cy < k["box"][3] for k in kept):
+            kept.append(f)
+    kept.sort(key=lambda f: f["box"][0])
+    return kept, img
+
+
+def landmarks(path_or_img):
+    """Training helper: landmarks of the largest face, or None."""
+    faces, _ = detect_faces(path_or_img)
+    if not faces: return None
+    return max(faces, key=lambda f: (f["box"][2]-f["box"][0]) * (f["box"][3]-f["box"][1]))["lm"]
 
 
 def featurize(lm):
