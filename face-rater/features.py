@@ -118,8 +118,18 @@ def detect_faces(path_or_img):
         cx, cy = (f["box"][0] + f["box"][2]) / 2, (f["box"][1] + f["box"][3]) / 2
         if not any(k["box"][0] < cx < k["box"][2] and k["box"][1] < cy < k["box"][3] for k in kept):
             kept.append(f)
+    kept = [f for f in kept if _verify(img, f["box"])]
     kept.sort(key=lambda f: f["box"][0])
     return kept, img
+
+
+def _verify(img, box, pad=0.6):
+    """Re-detect on a crop around the face; drops balloons/knees that tiled detection mistakes for faces
+    (and faces turned fully away). Kept if either crop size confirms a face."""
+    x0, y0, x1, y1 = box
+    cx, cy, s = (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) * (1 + 2 * pad)
+    c = img.crop((int(cx - s / 2), int(cy - s / 2), int(cx + s / 2), int(cy + s / 2)))
+    return any(_run(c.resize((n, n), Image.LANCZOS)) for n in (192, 320))
 
 
 def landmarks(path_or_img):

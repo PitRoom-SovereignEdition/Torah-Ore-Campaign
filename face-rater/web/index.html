@@ -1,0 +1,390 @@
+<title>Mock Check</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column, like a handheld instrument readout. Photo stage on top, per-face readout cards below. */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --ink: #14202b; --muted: #5d6b78; --line: #d9e0e6;
+  --accent: #0b6e8a; --accent-ink: #ffffff; --accent-soft: rgba(11,110,138,.14);
+  --bar: #e6ebef; --warn: #a35a00; --warn-soft: rgba(163,90,0,.12);
+  --display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e151c; --panel: #16212b; --ink: #e6edf3; --muted: #93a3b2; --line: #263542;
+  --accent: #4cc3e0; --accent-ink: #062530; --accent-soft: rgba(76,195,224,.16);
+  --bar: #22303c; --warn: #f0a443; --warn-soft: rgba(240,164,67,.14); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e151c; --panel: #16212b; --ink: #e6edf3; --muted: #93a3b2; --line: #263542;
+  --accent: #4cc3e0; --accent-ink: #062530; --accent-soft: rgba(76,195,224,.16);
+  --bar: #22303c; --warn: #f0a443; --warn-soft: rgba(240,164,67,.14); color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px }
+main { max-width: 640px; margin: 0 auto; display: grid; gap: 18px }
+h1 { font: 700 30px/1.1 var(--display); margin: 0; letter-spacing: -.01em }
+h2 { font: 600 13px/1.2 var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 }
+p { margin: 0 }
+.lede { color: var(--muted); max-width: 60ch }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; min-width: 0 }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+button, .file { font: 500 15px var(--body); border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  padding: 10px 14px; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px }
+button.primary, .file { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
+button:disabled { opacity: .5; cursor: default }
+button:focus-visible, .file:focus-within, .face:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+.file { position: relative; flex: 1 1 auto }
+.status { font: 13px var(--mono); color: var(--muted); min-height: 1.5em }
+.prog { height: 6px; background: var(--bar); border-radius: 3px; overflow: hidden }
+.prog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s }
+.stage { position: relative; line-height: 0; border-radius: 10px; overflow: hidden; background: var(--bar) }
+.stage canvas { width: 100%; height: auto; display: block }
+.box { position: absolute; border: 2px solid rgba(255,255,255,.75); border-radius: 4px; cursor: pointer; padding: 0; min-height: 0; background: transparent }
+.box.on { border-color: var(--accent); background: var(--accent-soft) }
+.box span { position: absolute; left: -2px; top: -2px; transform: translateY(-100%); background: #6b7680; color: #fff; font: 500 11px/1.5 var(--mono); padding: 0 5px; border-radius: 3px }
+.box.on span { background: var(--accent); color: var(--accent-ink) }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px }
+.face { border: 2px solid var(--line); border-radius: 10px; padding: 3px; background: var(--panel); cursor: pointer; display: grid; gap: 2px; font: 12px var(--mono); color: var(--muted); min-height: 0 }
+.face.on { border-color: var(--accent); color: var(--ink) }
+.face canvas { width: 100%; aspect-ratio: 1; border-radius: 7px; display: block }
+.card { display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: start }
+.card > canvas { width: 76px; height: 76px; border-radius: 10px }
+.card > div { min-width: 0; display: grid; gap: 8px }
+.score { font: 700 34px/1 var(--display); letter-spacing: -.02em }
+.score small { font: 500 15px var(--mono); color: var(--muted); letter-spacing: 0 }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px }
+.facts b { font-weight: 600 }
+.chip { font: 500 11px/1.6 var(--mono); padding: 0 7px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); justify-self: start }
+.bars { display: grid; gap: 3px }
+.bar { display: grid; grid-template-columns: 78px 1fr 46px; gap: 8px; align-items: center; font-size: 13px }
+.bar i { height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden }
+.bar u { display: block; height: 100%; background: var(--accent); border-radius: 4px }
+.bar span:last-child { text-align: right; font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted) }
+.note { font-size: 13px; color: var(--muted) }
+.example { border-style: dashed }
+.tag { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted) }
+table { border-collapse: collapse; width: 100%; font-size: 13px }
+td, th { text-align: left; padding: 6px 8px 6px 0; border-top: 1px solid var(--line); vertical-align: top }
+th { font-weight: 600 }
+.tw { overflow-x: auto }
+.err { color: var(--warn) }
+@media (prefers-reduced-motion: reduce) { .prog i { transition: none } }
+</style>
+
+<main>
+  <header style="display:grid;gap:6px">
+    <h1>Mock Check</h1>
+    <p class="lede">Rates each face 1&ndash;100, estimates age and reads mood, from models trained on crowd ratings. Your photo is processed on this device and never uploaded. For fun only.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="pick-h">
+    <h2 id="pick-h">Photo</h2>
+    <div class="row">
+      <label class="file" for="photo">Choose a photo<input id="photo" type="file" accept="image/*"></label>
+    </div>
+    <div class="prog" id="prog" hidden><i></i></div>
+    <p class="status" id="status" aria-live="polite">The first photo downloads about 70 MB of models (use Wi-Fi); your browser usually keeps them for next time.</p>
+    <div id="pickArea" hidden style="display:grid;gap:12px">
+      <div class="stage" id="stage"></div>
+      <p class="note" id="pickNote"></p>
+      <div class="faces" id="faces"></div>
+      <div class="row">
+        <button id="all" type="button">Select all</button>
+        <button id="none" type="button">Select none</button>
+        <button id="go" type="button" class="primary" style="flex:1 1 auto">Analyze selected</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="results" style="display:grid;gap:12px" aria-live="polite">
+    <div class="panel example" id="example">
+      <span class="tag">Example readout</span>
+      <div class="card">
+        <canvas id="exThumb" width="76" height="76" aria-hidden="true"></canvas>
+        <div>
+          <div class="score">7<small>/10 &middot; 68/100</small></div>
+          <div class="facts"><span><b>Age</b> ~26 (20&ndash;29, 71%)</span><span><b>Mood</b> happiness</span></div>
+          <div class="bars">
+            <div class="bar"><span>happiness</span><i><u style="width:82%"></u></i><span>82%</span></div>
+            <div class="bar"><span>neutral</span><i><u style="width:14%"></u></i><span>14%</span></div>
+            <div class="bar"><span>surprise</span><i><u style="width:3%"></u></i><span>3%</span></div>
+          </div>
+          <p class="note">Confusion (rough estimate): 4/100</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="how-h">
+    <h2 id="how-h">How it was trained</h2>
+    <div class="tw"><table>
+      <tr><th>Reading</th><th>Trained on</th><th>Accuracy on held-out faces</th></tr>
+      <tr><td>Score 1&ndash;100</td><td>SCUT-FBP5500 (5,500 faces, 60 raters each) + MEBeauty (2,053 multi-ethnic faces)</td><td>r = 0.84 / 0.63 vs. the crowd's average</td></tr>
+      <tr><td>Age</td><td>FairFace, 26k faces in 9 age groups</td><td>right group 45%, within one group 84%</td></tr>
+      <tr><td>Emotions</td><td>Microsoft FER+ (35,887 faces, 10 annotators each)</td><td>published model</td></tr>
+      <tr><td>Confusion</td><td>rule-based on facial-muscle signals</td><td>not measured</td></tr>
+    </table></div>
+    <p class="note">The score reflects what these particular raters liked, and raters disagree a lot across datasets. Faces narrower than 60 px are flagged as low confidence. It says nothing about anyone's worth.</p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.wasm.min.js"></script>
+<script type="module">
+import { FaceLandmarker, ImageEmbedder } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const MP_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm/vision_wasm_internal.js";
+const ORT_MJS = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort-wasm-simd-threaded.mjs";
+const rel = (p) => new URL(p, location.href).href;
+const $ = (id) => document.getElementById(id);
+const statusEl = $("status"), progEl = $("prog");
+
+/* ---------- model loading ---------- */
+// Progress is counted in downloaded characters/bytes; totals come from manifest.json (+ the two .wasm runtimes).
+let loaded = 0, TOTAL = 1;
+function bump(n) { loaded += n; progEl.firstElementChild.style.width = Math.min(100, loaded / TOTAL * 100).toFixed(1) + "%"; }
+async function stream(name) {
+  const r = await fetch(rel(name));
+  if (!r.ok) throw new Error(`Couldn't download ${name} (HTTP ${r.status}).`);
+  const reader = r.body.getReader(); const parts = []; let len = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); len += value.length; bump(value.length); }
+  const out = new Uint8Array(len); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+// Model weights are published as base64 text parts (artifacts only serve standard web file types).
+async function getModel(man, name) {
+  const m = man[name], out = new Uint8Array(m.bytes); let o = 0;
+  for (const [file] of m.parts) {
+    const s = new TextDecoder().decode(await stream(file)), bin = atob(s);
+    for (let i = 0; i < bin.length; i++) out[o++] = bin.charCodeAt(i);
+  }
+  if (o !== m.bytes) throw new Error(`${name} model is incomplete (${o} of ${m.bytes} bytes).`);
+  return out;
+}
+let M = null;
+async function loadModels() {
+  if (M) return M;
+  progEl.hidden = false; statusEl.textContent = "Downloading models\u2026";
+  const fileset = { wasmLoaderPath: MP_CDN, wasmBinaryPath: rel("mp.wasm") };
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.wasmPaths = { mjs: ORT_MJS, wasm: rel("ort.wasm") };
+  const man = await (await fetch(rel("manifest.json"))).json();
+  TOTAL = Object.values(man).reduce((s, m) => s + m.parts.reduce((t, p) => t + p[1], 0), 0) + 516045 + 9423986 + 11018731;
+  const [lmBuf, embBuf, fer, js] = await Promise.all([getModel(man, "landmarker"), getModel(man, "embedder"), getModel(man, "fer"), stream("models.json")]);
+  statusEl.textContent = "Starting models\u2026";
+  const landmarker = await FaceLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetBuffer: lmBuf, delegate: "CPU" }, runningMode: "IMAGE",
+    numFaces: 10, minFaceDetectionConfidence: 0.3, outputFaceBlendshapes: true });
+  bump(9423986);
+  const embedder = await ImageEmbedder.createFromOptions(fileset, {
+    baseOptions: { modelAssetBuffer: embBuf, delegate: "CPU" }, runningMode: "IMAGE", l2Normalize: true, quantize: false });
+  const ferSess = await ort.InferenceSession.create(fer, { executionProviders: ["wasm"] });
+  bump(11018731);
+  const W = JSON.parse(new TextDecoder().decode(js));
+  W.age.coef = W.age.coef.map((r) => Float64Array.from(r));
+  for (const m of [W.beauty, W.age]) { m.mean = Float64Array.from(m.mean); m.scale = Float64Array.from(m.scale); }
+  W.beauty.coef = Float64Array.from(W.beauty.coef);
+  progEl.hidden = true;
+  return (M = { landmarker, embedder, ferSess, W });
+}
+
+/* ---------- canvas helpers ---------- */
+function canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+// Like PIL's crop(): areas outside the image are black. Then resized to dw x dh.
+function cropResize(src, sx, sy, sw, sh, dw, dh) {
+  const c = canvas(dw, dh), g = c.getContext("2d", { willReadFrequently: true });
+  g.fillStyle = "#000"; g.fillRect(0, 0, dw, dh); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  const kx = dw / sw, ky = dh / sh;
+  const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(src.width, sx + sw), y1 = Math.min(src.height, sy + sh);
+  if (x1 > x0 && y1 > y0) g.drawImage(src, x0, y0, x1 - x0, y1 - y0, (x0 - sx) * kx, (y0 - sy) * ky, (x1 - x0) * kx, (y1 - y0) * ky);
+  return c;
+}
+
+/* ---------- face detection (full frame + zoomed tiles for small faces) ---------- */
+function run(lm, cv, ox, oy, scale) {
+  const res = lm.detect(cv), out = [];
+  (res.faceLandmarks || []).forEach((pts, i) => {
+    const a = pts.map((p) => [p.x * cv.width / scale + ox, p.y * cv.height / scale + oy, p.z * cv.width / scale]);
+    const bs = {}; (res.faceBlendshapes?.[i]?.categories || []).forEach((c) => (bs[c.categoryName] = c.score));
+    out.push({ lm: a, bs });
+  });
+  return out;
+}
+function boxOf(f) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of f.lm) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; }
+async function detectFaces(img, tiles, onTile) {
+  const { landmarker } = M; let faces = run(landmarker, img, 0, 0, 1);
+  const W = img.width, H = img.height;
+  if (tiles && Math.max(W, H) > 700) {
+    const T = 256, STEP = 128, xs = [], ys = [];
+    for (let x = 0; x <= Math.max(W - T, 0); x += STEP) xs.push(x);
+    for (let y = 0; y <= Math.max(H - T, 0); y += STEP) ys.push(y);
+    if (xs[xs.length - 1] + T < W) xs.push(Math.max(W - T, 0));
+    if (ys[ys.length - 1] + T < H) ys.push(Math.max(H - T, 0));
+    let k = 0;
+    for (const y0 of ys) for (const x0 of xs) {
+      const tw = Math.min(x0 + T, W) - x0, th = Math.min(y0 + T, H) - y0, sc = 640 / Math.max(tw, th);
+      const tile = cropResize(img, x0, y0, tw, th, Math.trunc(tw * sc), Math.trunc(th * sc));
+      faces = faces.concat(run(landmarker, tile, x0, y0, sc));
+      if (++k % 6 === 0) { onTile(k / (xs.length * ys.length)); await new Promise((r) => setTimeout(r)); }
+    }
+  }
+  faces.forEach((f) => (f.box = boxOf(f)));
+  const area = (b) => (b[2] - b[0]) * (b[3] - b[1]);
+  faces.sort((a, b) => area(b.box) - area(a.box));
+  const kept = [];
+  for (const f of faces) {
+    const cx = (f.box[0] + f.box[2]) / 2, cy = (f.box[1] + f.box[3]) / 2;
+    if (!kept.some((k) => k.box[0] < cx && cx < k.box[2] && k.box[1] < cy && cy < k.box[3])) kept.push(f);
+  }
+  // Re-detect on a crop around each face: drops balloons/knees the tiles mistake for faces (and faces turned fully away).
+  const verify = (b) => { const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, s = Math.max(b[2] - b[0], b[3] - b[1]) * 2.2;
+    const l = Math.trunc(cx - s / 2), t = Math.trunc(cy - s / 2), w = Math.trunc(cx + s / 2) - l, h = Math.trunc(cy + s / 2) - t;
+    return [192, 320].some((n) => landmarker.detect(cropResize(img, l, t, w, h, n, n)).faceLandmarks.length > 0); };
+  return kept.filter((f) => verify(f.box)).sort((a, b) => a.box[0] - b.box[0]);
+}
+
+/* ---------- features (exact port of features.py) ---------- */
+const KEY = [...new Set([10,152,234,454,127,356,93,323,58,288,172,397,136,365,150,379, 33,133,159,145,263,362,386,374,468,473,
+  70,63,105,66,107,336,296,334,293,300, 1,2,4,5,6,98,327,168,195,197, 61,291,0,17,13,14,37,267,84,314,78,308,40,270])].sort((a, b) => a - b);
+const PAIRS = [[33,263],[133,362],[159,386],[145,374],[70,300],[105,334],[107,336],[61,291],[234,454],[127,356],[93,323],[58,288],[172,397],[136,365],[98,327],[37,267],[84,314],[468,473]];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function geometry(lm) {
+  let p = lm.map((a) => [a[0], a[1]]);
+  const avg = (ids) => [ids.reduce((s, i) => s + p[i][0], 0) / ids.length, ids.reduce((s, i) => s + p[i][1], 0) / ids.length];
+  const re = avg([33, 133]), le = avg([263, 362]);
+  const ang = Math.atan2(le[1] - re[1], le[0] - re[0]), c = Math.cos(-ang), s = Math.sin(-ang);
+  const mx = p.reduce((t, q) => t + q[0], 0) / p.length, my = p.reduce((t, q) => t + q[1], 0) / p.length;
+  p = p.map(([x, y]) => { x -= mx; y -= my; return [c * x - s * y, s * x + c * y]; });
+  const faceH = dist(p[10], p[152]), faceW = dist(p[234], p[454]), sc = (faceH + faceW) / 2 + 1e-9;
+  p = p.map(([x, y]) => [x / sc, y / sc]);
+  const out = [];
+  for (let i = 0; i < KEY.length; i++) for (let j = i + 1; j < KEY.length; j++) out.push(dist(p[KEY[i]], p[KEY[j]]));
+  const midX = (p[10][0] + p[152][0] + p[1][0]) / 3;
+  const sym = PAIRS.map(([a, b]) => Math.abs((p[a][0] - midX) + (p[b][0] - midX)) + Math.abs(p[a][1] - p[b][1]));
+  out.push(...sym,
+    faceH / faceW, dist(p[33], p[263]) / faceW, dist(p[61], p[291]) / faceW, dist(p[1], p[152]) / faceH,
+    dist(p[10], p[168]) / faceH, dist(p[168], p[1]) / faceH, dist(p[0], p[17]) / faceH,
+    sym.reduce((a, b) => a + b, 0) / sym.length, Math.max(...sym));
+  return out.map(Math.fround);
+}
+function embedding(img, box) {
+  const [x0, y0, x1, y1] = box, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, side = Math.max(x1 - x0, y1 - y0) * 1.4;
+  const l = Math.trunc(cx - side / 2), t = Math.trunc(cy - side / 2), r = Math.trunc(cx + side / 2), b = Math.trunc(cy + side / 2);
+  const crop = cropResize(img, l, t, r - l, b - t, 224, 224);
+  return Array.from(M.embedder.embed(crop).embeddings[0].floatEmbedding);
+}
+
+/* ---------- readings ---------- */
+const LABELS = ["neutral", "happiness", "surprise", "sadness", "anger", "disgust", "fear", "contempt"];
+const softmax = (z) => { const m = Math.max(...z), e = z.map((v) => Math.exp(v - m)), s = e.reduce((a, b) => a + b, 0); return e.map((v) => v / s); };
+async function emotions(img, box) {
+  const [x0, y0, x1, y1] = box, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, side = Math.max(x1 - x0, y1 - y0) * 1.05;
+  const l = Math.trunc(cx - side / 2), t = Math.trunc(cy - side / 2), r = Math.trunc(cx + side / 2), b = Math.trunc(cy + side / 2);
+  const c = cropResize(img, l, t, r - l, b - t, 64, 64), d = c.getContext("2d").getImageData(0, 0, 64, 64).data;
+  const g = new Float32Array(64 * 64);
+  for (let i = 0; i < g.length; i++) g[i] = Math.trunc((d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114 + 500) / 1000);
+  const s = M.ferSess, out = await s.run({ [s.inputNames[0]]: new ort.Tensor("float32", g, [1, 1, 64, 64]) });
+  const p = softmax(Array.from(out[s.outputNames[0]].data));
+  return LABELS.map((k, i) => [k, Math.round(p[i] * 1000) / 10]).sort((a, b) => b[1] - a[1]);
+}
+function confusion(bs) {
+  const g = (...n) => n.reduce((a, k) => a + (bs[k] || 0), 0) / n.length;
+  const lop = Math.abs((bs.mouthLeft || 0) - (bs.mouthRight || 0)) + Math.abs((bs.browDownLeft || 0) - (bs.browDownRight || 0)) + Math.abs((bs.browOuterUpLeft || 0) - (bs.browOuterUpRight || 0));
+  const dn = g("browDownLeft", "browDownRight"), inn = bs.browInnerUp || 0;
+  const raw = 1.1 * lop + 0.9 * inn * Math.sqrt(dn + 0.1) + 0.7 * (bs.mouthPucker || 0) + 0.5 * (bs.mouthShrugLower || 0)
+    + 0.5 * Math.min(dn, inn + g("browOuterUpLeft", "browOuterUpRight")) - 0.6 * g("mouthSmileLeft", "mouthSmileRight");
+  return Math.round(100 / (1 + Math.exp(-(raw - 0.35) * 8)));
+}
+function linear(m, x, coef, b) { let s = b; for (let i = 0; i < x.length; i++) s += ((x[i] - m.mean[i]) / m.scale[i]) * coef[i]; return s; }
+function pctRank(ref, v) { let lo = 0, hi = ref.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (ref[mid] < v) lo = mid + 1; else hi = mid; }
+  let r = lo; while (r < ref.length && ref[r] <= v) r++; return (lo + r + (r > lo ? 1 : 0)) * 50 / ref.length; }
+async function read(img, f) {
+  const x = geometry(f.lm).concat(embedding(img, f.box)), { beauty: B, age: A } = M.W;
+  const raw = linear(B, x, B.coef, B.intercept), s100 = Math.round(Math.min(100, Math.max(1, pctRank(B.ref, raw))));
+  const p = softmax(A.coef.map((c, k) => linear(A, x, c, A.intercept[k]))), top = p.indexOf(Math.max(...p));
+  const emo = await emotions(img, f.box);
+  return { s100, s10: Math.min(10, Math.max(1, Math.ceil(s100 / 10))),
+    age: { est: Math.round(p.reduce((s, v, k) => s + v * A.mid[k], 0)), group: A.bins[top].replace("more than 70", "70+"), conf: Math.round(p[top] * 100) },
+    emo, mood: emo[0][0], conf: confusion(f.bs), lowRes: f.box[2] - f.box[0] < 60, geo: x };
+}
+
+/* ---------- UI ---------- */
+let IMG = null, FACES = [], SEL = new Set();
+function thumb(f, size) { const [x0, y0, x1, y1] = f.box, pad = (x1 - x0) * 0.15, w = Math.max(x1 - x0, y1 - y0) + 2 * pad;
+  return cropResize(IMG, (x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - w / 2, w, w, size, size); }
+function syncSel() {
+  document.querySelectorAll("[data-i]").forEach((e) => { const on = SEL.has(+e.dataset.i); e.classList.toggle("on", on); e.setAttribute("aria-pressed", on); });
+  $("go").disabled = !SEL.size; $("go").textContent = SEL.size ? `Analyze ${SEL.size} selected` : "Select a face";
+}
+function toggle(i) { SEL.has(i) ? SEL.delete(i) : SEL.add(i); syncSel(); }
+function showPicker() {
+  const st = $("stage"); st.replaceChildren(); const view = canvas(IMG.width, IMG.height); view.getContext("2d").drawImage(IMG, 0, 0); st.append(view);
+  const fl = $("faces"); fl.replaceChildren();
+  FACES.forEach((f, k) => {
+    const i = k + 1, [x0, y0, x1, y1] = f.box, b = document.createElement("button");
+    b.type = "button"; b.className = "box"; b.dataset.i = i; b.setAttribute("aria-label", `Face ${i}`);
+    Object.assign(b.style, { left: x0 / IMG.width * 100 + "%", top: y0 / IMG.height * 100 + "%", width: (x1 - x0) / IMG.width * 100 + "%", height: (y1 - y0) / IMG.height * 100 + "%" });
+    b.innerHTML = `<span>${i}</span>`; b.onclick = () => toggle(i); st.append(b);
+    const t = document.createElement("button"); t.type = "button"; t.className = "face"; t.dataset.i = i;
+    t.append(thumb(f, 128), document.createTextNode(`#${i}`)); t.onclick = () => toggle(i); fl.append(t);
+  });
+  $("pickNote").textContent = `${FACES.length} face${FACES.length === 1 ? "" : "s"} found. Tap a box or thumbnail to include or leave out that face.`;
+  $("pickArea").hidden = false; $("pickArea").style.display = "grid"; syncSel();
+}
+function card(i, f, r) {
+  const el = document.createElement("article"); el.className = "panel";
+  const c = document.createElement("div"); c.className = "card";
+  const body = document.createElement("div");
+  body.innerHTML = `<span class="tag">Face ${i}</span>
+    <div class="score">${r.s10}<small>/10 &middot; ${r.s100}/100</small></div>
+    ${r.lowRes ? '<span class="chip">Small face, low confidence</span>' : ""}
+    <div class="facts"><span><b>Age</b> ~${r.age.est} (${r.age.group}, ${r.age.conf}%)</span><span><b>Mood</b> ${r.mood}</span></div>
+    <div class="bars">${r.emo.filter(([, v]) => v >= 0.5).map(([k, v]) => `<div class="bar"><span>${k}</span><i><u style="width:${v}%"></u></i><span>${v}%</span></div>`).join("")}</div>
+    <p class="note">Confusion (rough estimate): ${r.conf}/100</p>`;
+  const t = thumb(f, 152); t.setAttribute("aria-hidden", "true");
+  c.append(t, body); el.append(c); return el;
+}
+async function onPhoto(file) {
+  try {
+    $("pickArea").hidden = true; $("photo").disabled = true;
+    await loadModels();
+    statusEl.textContent = "Finding faces\u2026";
+    const im = new Image(); im.src = URL.createObjectURL(file); await im.decode();
+    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+    IMG = canvas(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k));
+    const g = IMG.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, IMG.width, IMG.height); URL.revokeObjectURL(im.src);
+    // Quick full-frame pass; only scan zoomed tiles (slower) when faces are missing or small, as in group photos.
+    let faces = await detectFaces(IMG, false);
+    const small = !faces.length || Math.min(...faces.map((f) => f.box[2] - f.box[0])) < IMG.width * 0.12;
+    if (small) faces = await detectFaces(IMG, true, (q) => (statusEl.textContent = `Scanning for small faces\u2026 ${Math.round(q * 100)}%`));
+    FACES = faces; SEL = new Set(FACES.map((_, k) => k + 1));
+    if (!FACES.length) { statusEl.textContent = "No faces found. Try a clearer photo with faces turned toward the camera."; return; }
+    statusEl.textContent = "Choose the faces to read, then tap Analyze."; showPicker();
+  } catch (e) {
+    statusEl.innerHTML = `<span class="err">Something went wrong: ${String(e.message || e).replace(/</g, "&lt;")}</span>`; console.error(e);
+  } finally { $("photo").disabled = false; }
+}
+async function analyze() {
+  $("go").disabled = true; const out = $("results"); out.replaceChildren();
+  const ids = [...SEL].sort((a, b) => a - b), results = [];
+  for (const [n, i] of ids.entries()) {
+    statusEl.textContent = `Reading face ${n + 1} of ${ids.length}\u2026`; await new Promise((r) => setTimeout(r));
+    const r = await read(IMG, FACES[i - 1]); results.push(r); out.append(card(i, FACES[i - 1], r));
+  }
+  statusEl.textContent = `Read ${ids.length} face${ids.length === 1 ? "" : "s"}.`; syncSel();
+  out.firstElementChild?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  return results;
+}
+$("photo").addEventListener("change", (e) => e.target.files[0] && onPhoto(e.target.files[0]));
+$("all").onclick = () => { SEL = new Set(FACES.map((_, k) => k + 1)); syncSel(); };
+$("none").onclick = () => { SEL.clear(); syncSel(); };
+$("go").onclick = analyze;
+// Example thumbnail: a simple drawn face so the example readout isn't empty.
+(() => { const c = $("exThumb").getContext("2d"), css = getComputedStyle(document.documentElement);
+  c.fillStyle = css.getPropertyValue("--bar"); c.fillRect(0, 0, 76, 76); c.strokeStyle = css.getPropertyValue("--muted"); c.lineWidth = 2;
+  c.beginPath(); c.ellipse(38, 40, 20, 25, 0, 0, 7); c.stroke(); c.beginPath(); c.arc(31, 36, 2, 0, 7); c.arc(45, 36, 2, 0, 7); c.fill();
+  c.beginPath(); c.arc(38, 46, 9, 0.2, Math.PI - 0.2); c.stroke(); })();
+window.MockCheck = { loadModels, detectFaces, read, setImage: (c) => (IMG = c), geometry, embedding };
+</script>

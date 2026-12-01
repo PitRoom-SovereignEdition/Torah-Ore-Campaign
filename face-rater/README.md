@@ -38,3 +38,7 @@ FairFace: https://github.com/joojs/fairface (padding 0.25 images + train/val lab
 ## Choosing which faces to read
 - `python app.py`: after upload you see every detected face as a numbered box + thumbnail (all ticked). Click a box or thumbnail to include/exclude, then "Analyze selected". Only ticked faces are read.
 - CLI: `python rate.py photo.jpg --faces 1,3` (numbers are left-to-right, same as the page).
+
+## Phone / browser version
+`web/index.html` runs everything in the browser (MediaPipe + ONNX Runtime Web, models exported by `export_web.py`); photos never leave the device. Rebuild its files with `sh build_web.sh` (needs npm). Published as a private claude.ai artifact.
+Known weakness: the age model can read very smooth / retouched studio photos as children (about 1 in 5 SCUT-FBP5500 adults); everyday photos are closer to what it was trained on.

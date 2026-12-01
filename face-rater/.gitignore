@@ -5,3 +5,6 @@ __pycache__/
 mobilenet_v3_large.tflite
 *.npz
 emotion-ferplus-8.onnx
+web/*.bin
+web/*.wasm
+web/*.txt
