@@ -9,7 +9,8 @@ rating learned from a **rated-face dataset you provide**. No model is trained ye
 |---|---|---|
 | Rating 1-100 (and 1-10) | SCUT-FBP5500 (5,500 faces x 60 raters) + MEBeauty (2,053 multi-ethnic faces, many raters) | r = 0.84 vs. crowd average on SCUT, r = 0.63 on MEBeauty. Cross-dataset only r = 0.41-0.51, so "attractive" depends on who rates. |
 | Age | FairFace (26k training faces, 9 age groups, CC BY 4.0) | right group 45%, within one group 84%, ~7.5 yrs average error |
-| Mood / emotion % | rule-based on facial-muscle signals (no training data) | not measured |
+| Mood / emotion % (neutral, happiness, surprise, sadness, anger, disgust, fear, contempt) | Microsoft FER+ CNN (ONNX Model Zoo, MIT): 35,887 faces x 10 annotators | reproduces official test output; happiness vs. measured smile Spearman 0.92 on 600 faces |
+| Confusion | rule-based (FER+ has no confusion class) | not measured - rough |
 
 Retrain: `python build_all.py && python train.py && python train_age.py` (datasets go in `data/`, see below).
 
@@ -32,8 +33,7 @@ FairFace: https://github.com/joojs/fairface (padding 0.25 images + train/val lab
 
 ## Emotions and multiple people
 - Every face in the photo is found (zoomed tiling catches small faces in group shots; ~60 of ~80 in a test group photo; occasional false positives on balloons/knees and misses on tiny or turned-away faces).
-- Emotion % (happiness, sadness, anger, surprise, fear, disgust, confusion, neutral) come from MediaPipe's facial-muscle blendshapes through a **rule-based mapping, not a trained model** - approximate, weakest for confusion/fear, unreliable for faces under ~60px.
-- To train a real emotion classifier you'd need a labeled set such as FER-2013 / AffectNet (account required); not done.
+- Emotion % come from the FER+ model (auto-downloaded, 35 MB). Confusion is a separate rough rule-based score. All unreliable for faces under ~60px.
 
 ## Choosing which faces to read
 - `python app.py`: after upload you see every detected face as a numbered box + thumbnail (all ticked). Click a box or thumbnail to include/exclude, then "Analyze selected". Only ticked faces are read.

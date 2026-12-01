@@ -1,51 +1,50 @@
-"""Emotion percentages from MediaPipe's 52 facial-muscle blendshape scores.
+"""Mood / emotion percentages.
 
-This is a rule-based mapping (facial-action-coding style), NOT a trained classifier: it needs no
-data and works immediately, but it's approximate. Percentages sum to 100. 'Confusion' and 'fear'
-are the least reliable - they're subtle and look different person to person.
+Main source: Microsoft's FER+ CNN (ONNX Model Zoo, MIT). It was trained on 35,887 FER2013 faces,
+each labelled by 10 annotators, so its percentages approximate how a group of people would read the
+face: neutral, happiness, surprise, sadness, anger, disgust, fear, contempt.
+
+FER+ has no 'confusion' class, so confusion is a separate 0-100 rule-based estimate from facial-muscle
+signals (brow asymmetry, knit brows, pursed lips). Treat it as rough.
 """
 import numpy as np
+from PIL import Image
+import features
 
-def _m(bs, *names):
-    return float(np.mean([bs.get(n, 0.0) for n in names]))
+LABELS = ["neutral", "happiness", "surprise", "sadness", "anger", "disgust", "fear", "contempt"]
+_sess = None
 
-def emotions(bs):
+def _session():
+    global _sess
+    if _sess is None:
+        import onnxruntime as ort
+        features.ensure_model()
+        _sess = ort.InferenceSession(features.FER_PATH, providers=["CPUExecutionProvider"])
+    return _sess
+
+def fer_crop(pil, box):
+    """FER2013-style crop: tight square around the face, grayscale 64x64, raw 0-255 pixel values."""
+    x0, y0, x1, y1 = box
+    cx, cy, side = (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) * 1.05
+    g = pil.crop((int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2))) \
+           .convert("L").resize((64, 64), Image.BILINEAR)
+    return np.asarray(g, dtype=np.float32)[None, None]
+
+def emotions(pil, box):
+    s = _session()
+    z = s.run(None, {s.get_inputs()[0].name: fer_crop(pil, box)})[0][0]
+    p = np.exp(z - z.max()); p = p / p.sum() * 100
+    return {k: round(float(v), 1) for k, v in sorted(zip(LABELS, p), key=lambda t: -t[1])}
+
+def confusion(bs):
+    """0-100 rule-based confusion estimate from MediaPipe blendshapes (not trained)."""
     if not bs: return None
-    smile   = _m(bs, "mouthSmileLeft", "mouthSmileRight")
-    cheek   = _m(bs, "cheekSquintLeft", "cheekSquintRight")
-    frown   = _m(bs, "mouthFrownLeft", "mouthFrownRight")
-    browdn  = _m(bs, "browDownLeft", "browDownRight")
-    browin  = bs.get("browInnerUp", 0.0)
-    browout = _m(bs, "browOuterUpLeft", "browOuterUpRight")
-    wide    = _m(bs, "eyeWideLeft", "eyeWideRight")
-    squint  = _m(bs, "eyeSquintLeft", "eyeSquintRight")
-    jaw     = bs.get("jawOpen", 0.0)
-    sneer   = _m(bs, "noseSneerLeft", "noseSneerRight")
-    uplip   = _m(bs, "mouthUpperUpLeft", "mouthUpperUpRight")
-    press   = _m(bs, "mouthPressLeft", "mouthPressRight")
-    stretch = _m(bs, "mouthStretchLeft", "mouthStretchRight")
-    pucker  = max(bs.get("mouthPucker", 0.0), 0)
+    g = lambda *n: float(np.mean([bs.get(x, 0.0) for x in n]))
     lopside = abs(bs.get("mouthLeft", 0) - bs.get("mouthRight", 0)) + abs(
         bs.get("browDownLeft", 0) - bs.get("browDownRight", 0)) + abs(
         bs.get("browOuterUpLeft", 0) - bs.get("browOuterUpRight", 0))
-    shrug   = bs.get("mouthShrugLower", 0.0)
-    lowdown = _m(bs, "mouthLowerDownLeft", "mouthLowerDownRight")
-    rollL   = bs.get("mouthRollLower", 0.0)
-
-    raw = {
-        "happiness": 2.2 * smile + 0.8 * cheek,
-        "sadness":   1.6 * frown + 1.2 * browin * (1 - jaw) + 0.6 * rollL + 0.4 * shrug - 0.8 * smile,
-        "anger":     1.6 * browdn + 0.9 * press + 0.7 * squint + 0.5 * sneer - 0.8 * smile,
-        "surprise":  1.4 * jaw + 1.4 * wide + 1.0 * browout + 0.8 * browin - 0.6 * browdn,
-        "fear":      1.0 * wide + 1.0 * browin + 1.0 * stretch + 0.4 * jaw - 0.5 * smile - 0.6 * browdn,
-        "disgust":   1.6 * sneer + 1.0 * uplip + 0.5 * browdn - 0.6 * smile,
-        "confusion": 1.1 * lopside + 0.9 * browin * (browdn + 0.1) ** 0.5 + 0.7 * pucker + 0.5 * shrug
-                     + 0.5 * min(browdn, browin + browout) - 0.6 * smile,
-    }
-    raw = {k: max(v, 0.0) for k, v in raw.items()}
-    # 'neutral' is whatever expression strength is left over: strong activations push it down
-    peak = max(raw.values())
-    raw["neutral"] = max(0.0, 0.55 - peak) * 2.0 + 0.05
-    v = np.array(list(raw.values()))
-    e = np.exp(v * 2.5); p = e / e.sum() * 100
-    return {k: round(float(x), 1) for k, x in sorted(zip(raw, p), key=lambda t: -t[1])}
+    browdn, browin = g("browDownLeft", "browDownRight"), bs.get("browInnerUp", 0.0)
+    raw = (1.1 * lopside + 0.9 * browin * (browdn + 0.1) ** 0.5 + 0.7 * bs.get("mouthPucker", 0.0)
+           + 0.5 * bs.get("mouthShrugLower", 0.0) + 0.5 * min(browdn, browin + g("browOuterUpLeft", "browOuterUpRight"))
+           - 0.6 * g("mouthSmileLeft", "mouthSmileRight"))
+    return int(round(100 / (1 + np.exp(-(raw - 0.35) * 8))))

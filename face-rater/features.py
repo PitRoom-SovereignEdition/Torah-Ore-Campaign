@@ -11,6 +11,9 @@ MODEL_PATH = os.path.join(HERE, "face_landmarker.task")
 EMB_PATH = os.path.join(HERE, "mobilenet_v3_large.tflite")
 EMB_URL = ("https://storage.googleapis.com/mediapipe-models/image_embedder/"
            "mobilenet_v3_large/float32/latest/mobilenet_v3_large.tflite")
+FER_PATH = os.path.join(HERE, "emotion-ferplus-8.onnx")
+FER_URL = ("https://media.githubusercontent.com/media/onnx/models/main/validated/vision/"
+           "body_analysis/emotion_ferplus/model/emotion-ferplus-8.onnx")
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/"
              "face_landmarker/float16/1/face_landmarker.task")
 
@@ -29,7 +32,7 @@ PAIRS = [(33, 263), (133, 362), (159, 386), (145, 374), (70, 300), (105, 334), (
 
 
 def ensure_model():
-    for path, url in ((MODEL_PATH, MODEL_URL), (EMB_PATH, EMB_URL)):
+    for path, url in ((MODEL_PATH, MODEL_URL), (EMB_PATH, EMB_URL), (FER_PATH, FER_URL)):
         if not os.path.exists(path):
             print("Downloading", os.path.basename(path), "...")
             urllib.request.urlretrieve(url, path)

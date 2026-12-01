@@ -16,7 +16,7 @@ def analyze_faces(faces, pil, only=None):
     out = []
     for i, f in enumerate(faces, 1):
         if only is not None and i not in only: continue
-        d = {"face": i, "box": [round(v) for v in f["box"]], "emotions": emotions.emotions(f["bs"]),
+        d = {"face": i, "box": [round(v) for v in f["box"]], "emotions": emotions.emotions(pil, f["box"]), "confusion": emotions.confusion(f["bs"]),
              "rating": None, "age": None, "low_res": (f["box"][2] - f["box"][0]) < 60}
         d["mood"] = next(iter(d["emotions"])) if d["emotions"] else None
         if b or ag:
@@ -54,4 +54,5 @@ if __name__ == "__main__":
         a = d["age"]
         print("  age:", f"~{a['estimate']} (group {a['group']}, {a['group_conf']}% sure)" if a else "not trained yet (run train_age.py)")
         print("  mood:", d["mood"])
+        print("  confusion (rough estimate):", f"{d['confusion']}/100")
         print("  emotions:", ", ".join(f"{k} {v}%" for k, v in d["emotions"].items() if v >= 1))

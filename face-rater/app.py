@@ -48,6 +48,7 @@ function setAll(v){items().forEach(e=>sync(e.dataset.i,v))}
 <small style="color:#666">model held-out r={{d.rating.model_cv_r}}, n={{d.rating.trained_on}}</small>
 {% else %}<p style="color:#888;margin:6px 0">Rating unavailable - model not trained yet.</p>{% endif %}
 <p style="margin:6px 0">{% if d.age %}<b>Age:</b> ~{{d.age.estimate}} <small style="color:#666">(group {{d.age.group}}, {{d.age.group_conf}}% sure)</small> &nbsp; {% endif %}<b>Mood:</b> {{d.mood}}</p>
+<p style="margin:4px 0;font-size:13px;color:#666">Emotions from a model trained on 10 human raters per face. Confusion (rough rule-based estimate): {{d.confusion}}/100</p>
 {% for k,v in d.emotions.items() %}<div class=bar><b>{{k}}</b><i><u style="width:{{v}}%"></u></i><span style="width:48px;text-align:right">{{v}}%</span></div>{% endfor %}</div>{% endfor %}
 {% else %}
 <form method=post enctype=multipart/form-data><input type=file name=f accept="image/*" required> <button>Find faces</button></form>
