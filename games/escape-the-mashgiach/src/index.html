@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Escape the Mashgiach</title>
+<meta name="claude:search" content="A first-person 3D horror game set in a dark stone yeshiva dormitory at night. Sneak with a phone flashlight, hide under beds and in closets, and escape a tall silent figure in a black hat through five chapters to the front gate before dawn. Survival horror, stealth, hide-and-seek, jump scares.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#cfc8b8;font-family:Georgia,"Times New Roman",serif;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#app{position:fixed;inset:0}
+#app canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.hidden{display:none!important}
+button{font-family:inherit}
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;pointer-events:none}
+#crosshair{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(220,210,190,.35);transition:transform .15s,background .15s}
+#crosshair.on{transform:scale(2.2);background:rgba(240,230,205,.9)}
+#prompt{position:absolute;left:50%;top:calc(50% + 22px);transform:translateX(-50%);font:600 14px/1.2 system-ui,sans-serif;letter-spacing:.06em;color:#e8e0cc;text-shadow:0 0 6px #000,0 0 2px #000;white-space:nowrap;opacity:0;transition:opacity .15s}
+#prompt.on{opacity:1}
+#prompt kbd{display:inline-block;border:1px solid rgba(232,224,204,.6);border-radius:3px;padding:0 5px;margin-right:6px;font:600 12px system-ui,sans-serif}
+#holdRing{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;opacity:0}
+#holdRing.on{opacity:1}
+#holdRing circle{fill:none;stroke:#e8e0cc;stroke-width:3;stroke-dasharray:126;stroke-dashoffset:126;transform:rotate(-90deg);transform-origin:50% 50%}
+#subtitle{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);max-width:80%;text-align:center;font:italic 18px/1.35 Georgia,serif;color:#e6dcc6;text-shadow:0 0 8px #000,0 0 3px #000;opacity:0;transition:opacity .6s}
+#subtitle.on{opacity:1}
+#objective{position:absolute;left:24px;top:20px;font:13px/1.3 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#d8cfb8;text-shadow:0 0 6px #000;opacity:0;transition:opacity 1.2s}
+#objective.on{opacity:.85}
+#meters{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);display:flex;gap:10px;align-items:center}
+.meter{width:110px;height:3px;background:rgba(255,255,255,.12);opacity:0;transition:opacity .4s}
+.meter.on{opacity:1}
+.meter i{display:block;height:100%;width:100%;background:#d9cfb6}
+#mBreath i{background:#9fb6c9}
+#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity 1.4s;text-align:center}
+#title.on{opacity:1}
+#title h2{margin:0;font:400 13px/1 system-ui,sans-serif;letter-spacing:.5em;color:#9d9481}
+#title h1{margin:14px 0 8px;font:400 44px/1.05 Georgia,serif;letter-spacing:.12em;color:#e3d9c2}
+#title p{margin:0;font:italic 16px Georgia,serif;color:#a89f8b}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#toast{position:absolute;right:20px;bottom:20px;font:12px system-ui,sans-serif;letter-spacing:.1em;color:#bdb39c;opacity:0;transition:opacity .5s;text-transform:uppercase}
+#toast.on{opacity:.9}
+#curtain{position:absolute;inset:0;opacity:0;transition:opacity .5s;background:
+ linear-gradient(90deg,rgba(28,6,8,.97) 0%,rgba(48,10,14,.93) 8%,rgba(22,4,6,.97) 16%,rgba(46,10,12,.92) 26%,rgba(20,4,6,.96) 36%,rgba(40,8,10,.9) 44%,rgba(0,0,0,0) 47.5%,rgba(0,0,0,0) 52.5%,rgba(40,8,10,.9) 56%,rgba(18,3,5,.96) 64%,rgba(46,10,12,.92) 74%,rgba(22,4,6,.97) 84%,rgba(48,10,14,.93) 92%,rgba(28,6,8,.97) 100%)}
+#curtain.on{opacity:1}
+#underbed{position:absolute;inset:0;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse 70% 40% at 50% 62%,rgba(0,0,0,0) 40%,rgba(0,0,0,.85) 100%)}
+#underbed.on{opacity:1}
+/* paper / notice */
+#paper{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-1deg);width:min(460px,86vw);max-height:78vh;overflow:auto;padding:28px 30px;background:#d9d0b8;color:#1d1a14;font:16px/1.45 Georgia,serif;box-shadow:0 0 0 1px #9f9478,0 30px 80px #000;opacity:0;transition:opacity .3s;pointer-events:none;background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.03) 0 1px,transparent 1px 26px),radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.25),rgba(120,100,60,.18))}
+#paper.on{opacity:1;pointer-events:auto}
+#paper h3{margin:0 0 10px;font:700 15px/1.2 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+#paper .hand{font:italic 19px/1.4 "Brush Script MT","Segoe Script","Bradley Hand",cursive;color:#1b2440}
+#paper .close{margin-top:16px;font:12px system-ui,sans-serif;letter-spacing:.1em;color:#5d5544;text-transform:uppercase}
+#paper table{border-collapse:collapse;width:100%;font:14px Georgia,serif}
+#paper td{border-bottom:1px solid rgba(0,0,0,.25);padding:3px 4px}
+#paper .x{color:#7a1010;font-weight:700}
+/* write-up notebook */
+#notebook{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;opacity:0;pointer-events:none}
+#notebook.on{opacity:1}
+#nbPage{width:min(520px,88vw);padding:34px 36px;background:#cfc7b0;color:#14182a;box-shadow:0 0 60px rgba(0,0,0,.9);transform:rotate(1.2deg);background-image:repeating-linear-gradient(0deg,transparent 0 27px,rgba(40,60,120,.25) 27px 28px);font:italic 22px/28px "Brush Script MT","Segoe Script","Bradley Hand",cursive}
+#nbPage .hdr{font:700 12px/28px system-ui,sans-serif;letter-spacing:.2em;color:#5c2222;font-style:normal}
+#nbPage .tally{margin-top:14px;font:700 30px/1 system-ui,sans-serif;color:#6b0f0f;font-style:normal;letter-spacing:.2em}
+/* ---------- menus ---------- */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 40%,rgba(10,8,6,.35),rgba(0,0,0,.92) 75%);overflow:auto}
+.screen.solid{background:#050403}
+#scrPause,#endingScreen{background:radial-gradient(ellipse at 50% 40%,rgba(8,6,4,.78),rgba(0,0,0,.95) 75%)}
+.panel{width:min(560px,92vw);text-align:center}
+.screen h1{margin:0 0 4px;font:400 clamp(30px,6vw,58px)/1.02 Georgia,serif;letter-spacing:.14em;color:#e5dcc5;text-shadow:0 0 30px rgba(0,0,0,.9)}
+.screen h1 small{display:block;font:400 clamp(11px,1.6vw,14px)/1.6 system-ui,sans-serif;letter-spacing:.55em;color:#8f8673;margin-bottom:10px}
+.screen .tag{margin:6px 0 26px;font:italic 16px Georgia,serif;color:#9a917e}
+.screen h2{margin:0 0 18px;font:400 22px Georgia,serif;letter-spacing:.2em;color:#ddd3bb;text-transform:uppercase}
+.btns{display:flex;flex-direction:column;gap:8px;align-items:center}
+.btn{min-width:240px;padding:11px 22px;background:rgba(20,17,13,.75);border:1px solid #4a4335;color:#ddd4bd;font:15px Georgia,serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.btn:hover,.btn:focus-visible{background:rgba(60,48,32,.85);border-color:#9c8b66;color:#fff6dd;outline:none}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.small{min-width:0;padding:8px 14px;font-size:12px}
+.note{font:13px/1.5 system-ui,sans-serif;color:#9d947f;max-width:520px;margin:14px auto 0}
+.warnbox{border:1px solid #5a4b33;background:rgba(18,14,9,.85);padding:22px 24px;text-align:left;font:15px/1.55 system-ui,sans-serif;color:#d2c9b2}
+.warnbox b{color:#f0e3c2}
+.warnbox .icon{font:28px/1 system-ui;display:block;text-align:center;margin-bottom:8px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.07);font:14px system-ui,sans-serif;color:#cfc6af;text-align:left}
+.row input[type=range]{width:52%;accent-color:#a58f62}
+.row select,.row input[type=text]{width:52%;background:#16130e;color:#e2d8c0;border:1px solid #4a4335;padding:6px 8px;font:14px system-ui,sans-serif}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:#a58f62}
+.levels{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:16px}
+.lvl{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;border:1px solid #3f392d;background:rgba(18,15,11,.8);color:#d8cfb6;font:15px Georgia,serif;letter-spacing:.08em;cursor:pointer;text-align:left}
+.lvl span{font:12px system-ui,sans-serif;color:#8d8471;letter-spacing:.1em}
+.lvl:disabled{opacity:.3;cursor:default}
+.lvl:not(:disabled):hover{border-color:#9c8b66}
+.controls{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;text-align:left;font:13px/1.4 system-ui,sans-serif;color:#cbc2ab;margin:0 auto 18px;max-width:440px}
+.controls b{color:#efe4c8;font-weight:600;white-space:nowrap}
+#endingScreen .panel p{font:17px/1.6 Georgia,serif;color:#cfc5ad}
+#endingScreen .ending-name{font:12px system-ui,sans-serif;letter-spacing:.4em;color:#8d8471;text-transform:uppercase;margin-bottom:10px}
+#story{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:8vh 10vw}
+#story p{max-width:720px;text-align:center;font:italic clamp(16px,2.3vw,22px)/1.6 Georgia,serif;color:#eadfc6;text-shadow:0 0 12px #000,0 0 4px #000;opacity:0;transition:opacity 1.6s;margin:0}
+#story p.on{opacity:1}
+#loading{font:13px system-ui,sans-serif;letter-spacing:.3em;color:#8d8471;text-transform:uppercase}
+#rotate{position:absolute;inset:0;z-index:50;background:#000;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font:16px/1.5 system-ui,sans-serif;color:#cfc6af}
+@media (orientation:portrait) and (pointer:coarse){#rotate.need{display:flex}}
+/* ---------- touch controls ---------- */
+#touch{position:absolute;inset:0;pointer-events:none}
+#touch .zone{position:absolute;top:0;bottom:0;pointer-events:auto}
+#tzLeft{left:0;width:42%}
+#tzRight{right:0;width:58%}
+#stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(220,210,190,.22);background:rgba(0,0,0,.15);opacity:0;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(220,210,190,.25)}
+#stick.on{opacity:1}
+.tbtn{position:absolute;pointer-events:auto;width:64px;height:64px;border-radius:50%;border:2px solid rgba(225,215,195,.35);background:rgba(10,9,7,.45);color:rgba(235,226,205,.85);font:600 10px/1.1 system-ui,sans-serif;letter-spacing:.06em;display:flex;align-items:center;justify-content:center;text-align:center;text-transform:uppercase;touch-action:none}
+.tbtn.big{width:84px;height:84px;font-size:12px}
+.tbtn.act{background:rgba(160,140,100,.45);border-color:rgba(255,240,210,.7)}
+.tbtn.sm{width:46px;height:46px;font-size:9px}
+#tbInteract{right:max(26px,env(safe-area-inset-right));bottom:120px}
+#tbSprint{right:max(120px,calc(env(safe-area-inset-right) + 94px));bottom:150px}
+#tbCrouch{right:max(120px,calc(env(safe-area-inset-right) + 94px));bottom:36px}
+#tbBreath{right:max(200px,calc(env(safe-area-inset-right) + 174px));bottom:36px}
+#tbLight{right:max(26px,env(safe-area-inset-right));bottom:24px}
+#tbPhone{right:max(30px,env(safe-area-inset-right));top:90px}
+#tbThrow{right:max(200px,calc(env(safe-area-inset-right) + 174px));bottom:120px}
+#tbPause{left:max(16px,env(safe-area-inset-left));top:14px}
+#tbLeanL{left:max(16px,env(safe-area-inset-left));top:78px}
+#tbLeanR{left:max(70px,calc(env(safe-area-inset-left) + 54px));top:78px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="hud" class="hidden">
+  <div id="objective"></div>
+  <div id="crosshair"></div>
+  <svg id="holdRing" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/></svg>
+  <div id="prompt"></div>
+  <div id="meters"><div class="meter" id="mStam"><i></i></div><div class="meter" id="mBreath"><i></i></div></div>
+  <div id="subtitle"></div>
+  <div id="curtain"></div>
+  <div id="underbed"></div>
+  <div id="toast"></div>
+</div>
+<div id="touch" class="hidden">
+  <div class="zone" id="tzLeft"></div>
+  <div class="zone" id="tzRight"></div>
+  <div id="stick"><i></i></div>
+  <div class="tbtn big" id="tbInteract" data-act="interact">Use</div>
+  <div class="tbtn" id="tbSprint" data-act="sprint">Run</div>
+  <div class="tbtn" id="tbCrouch" data-act="crouch">Crouch</div>
+  <div class="tbtn" id="tbBreath" data-act="breath">Hold<br>breath</div>
+  <div class="tbtn big" id="tbLight" data-act="light">Light</div>
+  <div class="tbtn sm" id="tbPhone" data-act="phone">Phone</div>
+  <div class="tbtn hidden" id="tbThrow" data-act="throw">Throw</div>
+  <div class="tbtn sm" id="tbPause" data-act="pause">II</div>
+  <div class="tbtn sm" id="tbLeanL" data-act="leanL">&#9664;</div>
+  <div class="tbtn sm" id="tbLeanR" data-act="leanR">&#9654;</div>
+</div>
+<div id="title"><h2 id="titleNum"></h2><h1 id="titleName"></h1><p id="titleTime"></p></div>
+<div id="paper"></div>
+<div id="notebook"><div id="nbPage"></div></div>
+<div id="story"><p id="storyText"></p></div>
+<div id="fade"></div>
+
+<div id="scrLoading" class="screen solid"><div id="loading">Loading&hellip;</div></div>
+
+<div id="scrWarn" class="screen solid hidden"><div class="panel">
+  <div class="warnbox">
+    <span class="icon">&#127911;</span>
+    <p><b>Headphones recommended.</b> Play in a dark, quiet room. Sound tells you where he is.</p>
+    <p><b>Warning:</b> this game contains <b>sudden loud sounds</b>, <b>flashing lights</b> (lightning, scare flashes) and <b>jump scares</b>. If you are sensitive to flashing light, turn on <b>Reduced flashing</b> below or in Settings.</p>
+    <div class="row"><label for="wReduce">Reduced flashing</label><input id="wReduce" type="checkbox"></div>
+  </div>
+  <div class="btns" style="margin-top:20px"><button class="btn" id="wOk">I understand</button></div>
+</div></div>
+
+<div id="scrMain" class="screen hidden"><div class="panel">
+  <h1><small>A yeshiva in Jerusalem &middot; Winter &middot; 1:07 AM</small>ESCAPE THE<br>MASHGIACH</h1>
+  <p class="tag">Get out before Shacharis.</p>
+  <div class="btns">
+    <button class="btn" id="mContinue">Continue</button>
+    <button class="btn" id="mNew">New game</button>
+    <button class="btn" id="mLevels">Chapters</button>
+    <button class="btn" id="mHow">How to play</button>
+    <button class="btn" id="mSettings">Settings</button>
+  </div>
+  <p class="note" id="mNote"></p>
+</div></div>
+
+<div id="scrLevels" class="screen hidden"><div class="panel">
+  <h2>Chapters</h2>
+  <div class="levels" id="levelList"></div>
+  <div class="row"><label for="codeIn">Chapter code</label><input id="codeIn" type="text" maxlength="12" placeholder="e.g. SHTENDER" autocomplete="off"></div>
+  <p class="note" id="codeNote">Codes appear in the pause menu, so you can continue even if this browser blocks saving.</p>
+  <div class="btns" style="margin-top:14px"><button class="btn small" id="codeGo">Use code</button><button class="btn" id="lvBack">Back</button></div>
+</div></div>
+
+<div id="scrHow" class="screen hidden"><div class="panel">
+  <h2>How to play</h2>
+  <div class="controls" id="howDesktop">
+    <b>W A S D</b><span>Move</span><b>Mouse</b><span>Look</span>
+    <b>Shift</b><span>Sprint (limited stamina, loud)</span>
+    <b>Ctrl / C</b><span>Crouch (toggle). Quiet, harder to see</span>
+    <b>Q / R</b><span>Lean left / right</span>
+    <b>E</b><span>Interact, hide, pick up (hold for some actions)</span>
+    <b>F</b><span>Phone light. Also silences the phone when it buzzes</span>
+    <b>Space</b><span>Hold your breath (limited air)</span>
+    <b>Tab / T</b><span>Raise phone: texts and to-do list</span>
+    <b>Left click / G</b><span>Throw what you are holding</span>
+    <b>Esc / P</b><span>Pause</span>
+  </div>
+  <div class="controls" id="howTouch">
+    <b>Left side</b><span>Drag to move</span><b>Right side</b><span>Drag to look</span>
+    <b>Use</b><span>Interact, hide, pick up (hold for some actions)</span>
+    <b>Run / Crouch</b><span>Sprint (hold) / crouch (toggle)</span>
+    <b>Light</b><span>Phone light. Silences the phone when it buzzes</span>
+    <b>Hold breath</b><span>Hold while hiding</span>
+    <b>Phone</b><span>Read texts and to-do list</span>
+  </div>
+  <p class="note">He hears footsteps, splashes, clattering and a buzzing phone. He sees your light from far away. Keys jingle while he walks; <b>when the keys stop, he is close.</b> Three write-ups in one chapter and you start the chapter again. Torn attendance pages are hidden in every chapter.</p>
+  <div class="btns" style="margin-top:18px"><button class="btn" id="howBack">Back</button></div>
+</div></div>
+
+<div id="scrSettings" class="screen hidden"><div class="panel">
+  <h2>Settings</h2>
+  <div class="row"><label for="sVol">Volume</label><input id="sVol" type="range" min="0" max="1" step="0.05"></div>
+  <div class="row"><label for="sSens">Look sensitivity</label><input id="sSens" type="range" min="0.2" max="2.5" step="0.05"></div>
+  <div class="row"><label for="sBright">Brightness</label><input id="sBright" type="range" min="0.6" max="1.8" step="0.05"></div>
+  <div class="row"><label for="sDiff">Difficulty</label><select id="sDiff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select></div>
+  <div class="row"><label for="sQual">Graphics</label><select id="sQual"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+  <div class="row"><label for="sReduce">Reduced flashing</label><input id="sReduce" type="checkbox"></div>
+  <div class="row"><label for="sInvert">Invert look Y</label><input id="sInvert" type="checkbox"></div>
+  <div class="row"><label for="sName">Your name</label><input id="sName" type="text" maxlength="14" autocomplete="off"></div>
+  <div class="btns" style="margin-top:18px"><button class="btn" id="setBack">Back</button></div>
+</div></div>
+
+<div id="scrPause" class="screen hidden"><div class="panel">
+  <h2>Paused</h2>
+  <div class="btns">
+    <button class="btn" id="pResume">Resume</button>
+    <button class="btn" id="pRestart">Restart chapter</button>
+    <button class="btn" id="pHow">How to play</button>
+    <button class="btn" id="pSettings">Settings</button>
+    <button class="btn" id="pQuit">Quit to menu</button>
+  </div>
+  <p class="note" id="pInfo"></p>
+</div></div>
+
+<div id="endingScreen" class="screen hidden"><div class="panel">
+  <div class="ending-name" id="endName"></div>
+  <h2 id="endTitle"></h2>
+  <p id="endText"></p>
+  <p class="note" id="endNote"></p>
+  <div class="btns" style="margin-top:20px"><button class="btn" id="endMenu">Main menu</button></div>
+</div></div>
+
+<div id="rotate"><div>Turn your phone sideways.<br><small>This game is played in landscape.</small></div></div>
+<script>/*__GAME__*/</script>
+</body>
+</html>

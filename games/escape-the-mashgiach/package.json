@@ -1,0 +1,16 @@
+{
+  "name": "escape-the-mashgiach",
+  "version": "1.0.0",
+  "private": true,
+  "description": "First-person horror game in a single HTML file (Three.js, procedural assets).",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node tests/playthrough.mjs",
+    "test:quick": "node build.mjs && node tests/playthrough.mjs --quick"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}
