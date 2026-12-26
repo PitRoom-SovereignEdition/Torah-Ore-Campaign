@@ -1,0 +1,12 @@
+{
+  "name": "escape-the-mashgiach-v2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node tests/play.cjs"
+  },
+  "devDependencies": {
+    "three": "0.160.0"
+  }
+}
