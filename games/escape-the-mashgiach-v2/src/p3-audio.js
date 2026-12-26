@@ -30,6 +30,7 @@ const X={
  jam:snd((t,p)=>{const o=out(p,1.2);nz(o,t,700,'bandpass',1.5,6,.001,.25);for(const f of[310,620,1240,1990])tn(o,t,'square',f,.25,.001,.5,f*.7);nz(o,t+.05,180,'lowpass',1,5,.002,.6);tn(o,t,'sine',70,4,.002,.5,30)}),
  lock:snd((t,p)=>{const o=out(p,.5);nz(o,t,1900,'bandpass',4,1.4,.001,.04);nz(o,t+.12,900,'bandpass',3,1.8,.001,.07);tn(o,t+.12,'square',140,.2,.001,.06)}),
  buzz:snd((t,p)=>{const o=out(p,.2);for(const k of[0,.42]){const s=A.createOscillator(),g=A.createGain();s.type='square';s.frequency.value=152;g.gain.setValueAtTime(.12,t+k);g.gain.setValueAtTime(0,t+k+.3);const f=A.createBiquadFilter();f.type='lowpass';f.frequency.value=480;s.connect(f).connect(g).connect(o);s.start(t+k);s.stop(t+k+.31)}}),
+ bell:snd((t,p,v=1)=>{const o=out(p,.7,muf(p)?1800:0);for(let i=0;i<20;i++)for(const f of[1960,2940])tn(o,t+i*.055,'sine',f*rr(.99,1.01),v*.2,.001,.08)}),
  ring:snd((t)=>{const o=out(null,.6);for(let i=0;i<6;i++)tn(o,t+i*.13,'triangle',[880,1174,1396,1174,880,1174][i],.35,.004,.16)}),
  pen:snd((t,p,n=12,sl=1)=>{const o=out(p,.15);let q=t;for(let i=0;i<n;i++){nz(o,q,rr(3200,5200),'bandpass',2,.75,.02,rr(.05,.16)*sl,rr(2200,4200));q+=rr(.09,.24)*sl}}),
  chair:snd((t,p)=>{const o=out(p,.4);let q=t;for(let i=0;i<14;i++){q+=rr(.02,.05);tn(o,q,'sawtooth',rr(140,220),.25,.004,.04);nz(o,q,rr(400,800),'bandpass',6,.6,.002,.04)}}),

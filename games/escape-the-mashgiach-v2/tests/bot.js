@@ -57,18 +57,19 @@ window.BOT=(()=>{const T={...ETM},{G,P,E,S}=ETM,$=i=>document.getElementById(i),
  let aimT=0,lastLb=null,relT=0,wasOff=0;
  function useIt(match,tx,ty,tz,o={}){key('KeyW',0);const t=aimAt(tx,ty,tz);const c=ETM.cand;const ok=c&&match(c);
   if(o.hold){/* a staged job stops and asks you to let go: when its label changes, let go for a moment */const lb=c&&c.label();if(down.KeyE&&lb!=lastLb){key('KeyE',0);relT=8}lastLb=lb;if(relT>0){relT--;return false}
-   if(ok&&t<.1&&(!o.while||o.while())){key('KeyE',1)}else key('KeyE',0);if(o.done())return key('KeyE',0),true;if(++aimT>900){L('could not aim/hold '+(o.name||''));aimT=0}return false}
+   if(ok&&t<.1&&(!o.while||o.while())){key('KeyE',1)}else key('KeyE',0);if(o.done())return key("KeyE",0),aimT=0,true;if(++aimT>900){L('could not aim/hold '+(o.name||''));aimT=0}return false}
   if(ok&&t<.08){aimT=0;tap('KeyE');return true}if(++aimT>150){L('aim: cand='+(c?(c.id||c.label?.()):'none')+' want '+(o.name||''));aimT=0}return false}
  const hideTarget=h=>({x:h.bx,y:h.type=='bed'?.35:h.type=='inbed'?.78:1.2,z:h.bz});
  function hideIn(h){if(P.hid==h)return true;if(P.hid){leaveHide();return false}if(hyp(h.fx-P.x,h.fz-P.z)>.5){goTo(h.fx,h.fz,{crouch:0});return false}const a=hideTarget(h);return useIt(c=>c.h==h,a.x,a.y,a.z,{name:'hide '+h.type})}
  /* climb out only when he is not close: far away, or out of sight and not hunting */
  function leaveHide(){const d=hyp(E.x-P.x,E.z-P.z),v=ETM.los(E.x,E.z,P.x,P.z),hunt=['chase','search','investigate'].includes(E.st);if(d>8&&!(hunt&&d<11)||!v&&d>5&&!hunt){tap('KeyE');return true}return false}
  /* breath: hold Space while he is right outside */
- function breathe(){if(!P.hid)return key('Space',0);const near=ETM.E.st!='wait'&&hyp(E.x-P.x,E.z-P.z)<3.3;key('Space',near&&P.air>.08)}
+ function breathe(){if(!P.hid)return key('Space',0);const near=ETM.E.st!='wait'&&hyp(E.x-P.x,E.z-P.z)<3.3,shown=!TT||!$('bB').classList.contains('hide');/* on touch, press the button only once it is on screen */key('Space',shown&&near&&P.air>.08)}
  /* ---------- danger: if he is on to us, get out of sight and hide ---------- */
  let evade=null,evT=0;const bad=new Set();
  function danger(){const d=hyp(E.x-P.x,E.z-P.z),v=ETM.los(E.x,E.z,P.x,P.z);
   if(P.hid)return false;
+  if(ETM.LV==2&&E.st=='script'&&d<10&&v)return true;
   if(E.st=='chase'||(d<6.5&&v&&!['round','write','wait'].includes(E.st))||(E.st=='round'&&d<4&&v))return true;return false}
  function pickHide(){let b=null,bs=1e9;for(const h of ETM.hides){if(h.off||h.type=='inbed'||bad.has(h))continue;const p=ETM.near(P.x,P.z),q=ETM.near(h.fx,h.fz);if(!p||!q)continue;const pp=ETM.path(p[0],p[1],q[0],q[1]);if(!pp||pp.length>16)continue;const de=hyp(h.fx-E.x,h.fz-E.z);if(de<4)continue;const s=pp.length-de*.6+(h.n*3);if(s<bs)bs=s,b=h}return b}
  /* ---------- the plan, chosen from the current task every frame (so it survives checkpoints) ---------- */
@@ -77,14 +78,88 @@ window.BOT=(()=>{const T={...ETM},{G,P,E,S}=ETM,$=i=>document.getElementById(i),
  function solve(){/* read the room list and the note from the screen and work out the room */const ps=G.notes;const l=ps['Room list: winter'],n=ps['A note pinned under the list'];if(!l||!n)return null;
   const sw=n.lines.map(x=>x[0]).join(' ').match(/ROSEN and ([A-Z]+) swap/);if(!sw)return null;const name=sw[1][0]+sw[1].slice(1).toLowerCase();
   const row=l.lines.map(x=>x[0]).find(x=>x.includes(name+','));const roomA=l.lines.map(x=>x[0]).find(x=>x.includes('Rosen, Dovid'));if(!row)return null;return{B:row.trim().split(/\s+/)[0],A:roomA&&roomA.trim().split(/\s+/)[0],name}}
+
+ /* ---------- level 2 ---------- */
+ const hideAt=(x,z)=>ETM.hides.find(h=>h.bx==x&&h.bz==z);
+ function route(pts,o){/* walk a list of waypoints in order; true at the last one */let k=sub.wp||0;while(k<pts.length&&hyp(pts[k][0]-P.x,pts[k][1]-P.z)<.3)k++;if(k>=pts.length){sub.wp=0;return true}if(goTo(pts[k][0],pts[k][1],o)){sub.wp=k+1;if(k+1>=pts.length){sub.wp=0;return true}}else sub.wp=k;return false}
+ function shot(n,x,y,z,light){if(G.bh){aimAt(x,y,z);return false}if(light!=null&&!!G.light!=!!light){setLight(light);sub.lt=0}if(aimAt(x,y,z)<.05&&(sub.lt=(sub.lt||0)+1)>12){sub.lt=0;shots.push({n,x,y,z});return true}return false}
+ function hooksSolve(){const n=G.notes['Coat hooks, second seder'];if(!n)return null;const have=new Set(n.lines.map(l=>+l[0].match(/hook (\d+)/)[1]));for(let i=1;i<=17;i++)if(!have.has(i))return i;return null}
+ const listening=()=>E.st=='bimah'&&E.bs==1;
+ /* in the open beis medrash: crouch whenever he is anywhere near */
+ const sneak=(o={})=>({light:0,crouch:hyp(E.x-P.x,E.z-P.z)<12&&E.st!='lured'?1:0,...o});
+ function plan2(ti){const d=hyp(E.x-P.x,E.z-P.z),door=id=>ETM.doors.find(q=>q.r==id);
+  switch(ti){
+  case 0:{/* cross to the electric room with the light off, then read the fuse box */if(P.hid){leaveHide();return}
+   if(S1('a',-1)==-1){if(goTo(3.4,13.2,sneak()))sub.a=-2;return}
+   if(sub.a==-2){if(shot('learner-close',4.4,1.25,11.45,0))sub.a=0;return}
+   if(sub.a==0){if(goTo(4.5,21.9,sneak()))sub.a=1;return}
+   if(sub.a==1){if(door('b1').ang<1.45)return;if(shot('doorway-fusebox',4.5,1.5,27.6,1))sub.a=2;return}
+   if(sub.a==2){if(goTo(4.5,26.3,{light:1}))sub.a=3;return}
+   useIt(c=>c.id=='boxr',4.5,1.5,27.6,{hold:1,name:'fuse box',done:()=>G.note||G.f.boxRead});return}
+  case 1:{/* the bimah fuse: wait in the dark, go while he walks the far side, freeze while he listens */if(P.hid){leaveHide();return}
+   if(S1('a',0)==0){if(goTo(4.5,20.6,{light:0}))sub.a=1;return}
+   if(sub.a==1){if(route([[8.5,16.5],[12.5,16.5]],sneak()))sub.a=2;return}
+   if(sub.a==2){if(shot('hall-bimah-fuse',20.4,1.16,15,0))sub.a=3;return}
+   if(sub.a==3){releaseAll();if(E.st=='bimah'&&E.bs==0&&E.x>24.4&&!G.f.f1)sub.a=4;return}
+   sub.noEvade=d>4.5;if(listening()&&d<9){releaseAll();return}
+   if(sub.a==4){if(goTo(18.7,15,{light:0,crouch:1}))sub.a=5;return}
+   setCrouch(1);useIt(c=>c.id=='fuse1',20.4,1.16,15,{hold:1,name:'bimah fuse',while:()=>!(listening()&&d<9),done:()=>G.f.f1});return}
+  case 2:{/* the seforim room: doorway, close the door behind you, light on, take the fuse */if(P.hid){leaveHide();return}
+   if(S1('a',0)==0){if(sub.back==null&&hyp(P.x-12.5,P.z-16.5)<6&&!route([[12.5,16.5]],{light:0}))return;sub.back=1;if(route([[9.5,16.5],[9.5,12.5],[13.5,9.6]],sneak()))sub.a=1;return}
+   if(sub.a==1){if(goTo(13.5,8.4,{light:0}))sub.a=2;return}
+   if(sub.a==2){if(door('a2').ang<1.45)return;if(shot('doorway-seforim-fuse',12.9,.83,2.6,1))sub.a=3;return}
+   if(sub.a==3){setLight(0);if(goTo(13.5,7.05))sub.a=4;return}
+   if(sub.a==4){const D=door('a2');if(!D.open&&D.ang<.05){sub.a=5;return}if(aimAt(D.cx,1.1,D.cz)<.1&&ETM.cand&&ETM.cand.d==D&&D.open)tap('KeyE');return}
+   if(sub.a==5){if(goTo(13.3,3.7,{light:1}))sub.a=6;return}
+   useIt(c=>c.id=='fuse2',12.9,.83,2.6,{hold:1,name:'seforim fuse',done:()=>G.f.f2});return}
+  case 3:{/* fit both fuses and throw the switch; it bangs; walk out to the entry closet */
+   if(!G.f.bang){if(P.hid){leaveHide();return}setLight(0);if(S1('a',0)==0){if(route([[13.5,7.05],[13.5,9.6],[2.5,9.6],[1.5,15.5],[2.5,20.4],[4.5,26.3]],sneak()))sub.a=1;return}
+    sub.noEvade=d>5;useIt(c=>c.id=='box',4.5,1.5,27.6,{hold:1,name:'fit fuses',done:()=>G.f.bang});return}
+   const h=hideAt(1.5,7.5);if(P.hid){sub.noEvade=true;return}sub.noEvade=E.st!='chase';
+   if(hyp(h.fx-P.x,h.fz-P.z)>.5){route([[4.5,22.5],[1.5,20.5],[1.5,10.5],[2.5,9.6],h.fx==2.5?[2.5,7.5]:[h.fx,h.fz]],{light:0})}else hideIn(h);return}
+  case 4:{/* his coat: around the far side to the coat room, read the hooks, find the hook nobody signed for */
+   if(P.hid){if(E.st=='guard'&&E.atG&&d>8){tap('KeyE');L('out: he is at the electric room door')}return}
+   if(!G.f.readHooks||!P.spare){if(S1('a',0)==0){if(ETM.roomAt(P.x,P.z)?.id=='c4'){sub.a=2;return}if(route([[2.5,9.6],[14.5,9.6],[14.5,12.5],[17.5,13.5],[17.5,16.5],[14.5,17.5],[14.5,19.8]],{light:0}))sub.a=1;return}
+    if(sub.a==1){if(!(E.st=='guard'&&E.atG)||E.x>6.5){releaseAll();return}if(goTo(13.5,22.0,{light:0}))sub.a=2;return}
+    if(sub.a==2){if(door('c4').ang<1.45&&ETM.roomAt(P.x,P.z)?.id!='c4')return;if(shot('doorway-hooks',13.5,2.62,27.95,1))sub.a=3;return}
+    if(sub.a==3){if(shot('doorway-his-coat',G.hk.x,1.35,G.hk.z,1))sub.a=4;return}
+    if(!G.f.readHooks){if(sub.a==4){if(goTo(13.5,25.9,{light:1}))sub.a=5;return}useIt(c=>c.id=='hooks',13.5,2.62,27.85,{hold:1,name:'hook list',done:()=>G.note||G.f.readHooks});return}
+    const n=sub.n??(sub.n=hooksSolve());if(n==null){L('could not solve the hooks');return}if(!sub.said){sub.said=1;L('hooks: nobody signed for hook '+n)}
+    const c=ETM.coats.find(q=>q.num==n);if(S1('c',0)==0){if(goTo(c.x,26.6,{light:1}))sub.c=1;return}
+    useIt(q=>q.coat&&q.coat.num==n,c.x,1.3,c.z,{hold:1,name:'his coat',done:()=>P.spare});return}
+   return}
+  case 5:{/* he walks to the basement door: let him pass, then the tea room phone */
+   setLight(0);const ch=hideAt(17.5,24.5);
+   if(!G.f.dialed){if(!sub.passed){if(E.x>26||E.st=='guard'&&E.atG)sub.passed=1;else{if(P.hid==ch){sub.noEvade=true;return}sub.noEvade=true;if(hyp(ch.fx-P.x,ch.fz-P.z)>.5)goTo(ch.fx,ch.fz,{light:0});else hideIn(ch);return}}
+    if(P.hid){if(d>9)tap('KeyE');return}
+    if(S1('a',0)==0){if(route([[13.5,20.4],[23.5,20.4],[23.5,21.9]],{light:0}))sub.a=1;return}
+    if(sub.a==1){if(door('b3').ang<1.45)return;if(shot('doorway-wallphone',24.5,1.45,27.9,0))sub.a=2;return}
+    if(sub.a==2){if(goTo(24.5,26.6,{light:0}))sub.a=3;return}
+    useIt(c=>c.id=='wphone',24.5,1.45,27.8,{hold:1,name:'wall phone',done:()=>G.f.dialed});return}
+   const th=hideAt(27.5,22.5);sub.noEvade=true;if(P.hid==th)return;if(P.hid){leaveHide();return}if(hyp(th.fx-P.x,th.fz-P.z)>.5)goTo(th.fx,th.fz,{light:0});else hideIn(th);return}
+  case 6:{/* the choice */const way=window.BOTCHOICE||'force',sd=door('s3');sub.noEvade=E.st!='chase'&&!(d<6&&ETM.los(E.x,E.z,P.x,P.z));
+   if(P.hid){if(E.st=='lured'||d>10&&!['chase','search','investigate'].includes(E.st))tap('KeyE');return}
+   if(!sd.locked){if(!sub.down){sub.down=1;L('door open; going down')}goTo(40.5,24.2,{run:1});return}
+   if(way=='force'){if(!P.bar){if(S1('a',0)==0){if(route([[23.5,20.4],[26.5,17.5],[26.5,9.6],[32.5,9.6],[32.5,8.4]],{light:0}))sub.a=1;return}
+     if(sub.a==1){if(door('n6').ang<1.45)return;if(shot('doorway-iron-bar',32.9,.62,3.2,1))sub.a=2;return}
+     if(sub.a==2){if(goTo(32.9,4.5,{light:1}))sub.a=3;return}useIt(c=>c.id=='bar',32.9,.62,3.2,{name:'iron bar'});return}
+    setLight(0);if(S1('b',0)==0){if(route([[32.5,9.6],[26.5,9.6],[26.5,17.5],[33.5,20.4],[40.5,20.3]],{light:0}))sub.b=1;return}
+    useIt(c=>c.id=='pry',40.5,1.1,21.1,{hold:1,name:'force door',done:()=>G.f.forced});return}
+   /* power */
+   if(!G.f.power){if(S1('a',0)==0){if(route([[23.5,20.4],[8.5,20.4],[4.5,21.9],[4.5,26.3]],{light:0}))sub.a=1;return}
+    useIt(c=>c.id=='box2',4.5,1.5,27.6,{hold:1,name:'spare fuse',done:()=>G.f.power});return}
+   if(!sub.pshot){sub.pshot=1;shots.push({n:'power-on'})}
+   setLight(0);if(S1('b',0)==0){if(route([[4.5,21.9],[8.5,20.4],[33.5,20.4],[40.5,20.3]],{light:0,run:P.sta>.3}))sub.b=1;return}
+   useIt(c=>c.d==sd,40.5,1.1,21.5,{hold:1,name:'unlock basement',done:()=>!sd.locked});return}}}
  function plan(){const ti=G.ti;if(ti!=lastTi){lastTi=ti;sub={};L('task '+(ti+1)+': '+$('ot').textContent);path=null;goal=null}
   breathe();
   /* a note left open (no screenshot pending) is closed with E, as a player would */
   if(G.note){releaseAll();const t=document.querySelector('#notebox h3').textContent;if(!noted.has(t)){noted.add(t);shots.push({n:'note-'+t.replace(/\W+/g,'-')})}else tap('KeyE');return}
   /* evading takes priority over the task, except in the jobs that need standing still near him */
-  if(evade){if(evade=='wait'){if(!P.hid){evade=null;return}if(E.st=='chase'&&ETM.E.saw==P.hid){/* he saw us go in: nothing to do but wait */}if(hyp(E.x-P.x,E.z-P.z)>11&&!['chase','search','investigate'].includes(E.st)){if((waitT+=DT)>3){waitT=0;evade=null;tap('KeyE');L('left hiding place')}}else waitT=0;return}
+  if(evade){if(evade=='wait'){if(!P.hid){evade=null;return}if(E.st=='chase'&&ETM.E.saw==P.hid){/* he saw us go in: nothing to do but wait */}if((hyp(E.x-P.x,E.z-P.z)>11||ETM.LV==2&&E.st=='bimah'&&E.bs==0&&hyp(E.x-P.x,E.z-P.z)>5.5&&!ETM.los(E.x,E.z,P.x,P.z))&&!['chase','search','investigate'].includes(E.st)){if((waitT+=DT)>3){waitT=0;evade=null;tap('KeyE');L('left hiding place')}}else waitT=0;return}
    if(hideIn(evade)){L('hid in '+evade.type+' at '+evade.bx+','+evade.bz+' (he is '+E.st+')');evade='wait';evT=0}else if(++evT>240){L('could not get into that hiding place; trying another');bad.add(evade);evade=null;evT=0}return}
   if(sub.noEvade!==true&&danger()){const h=pickHide();if(h){releaseAll();evade=h;L('evading: '+E.st+' at '+hyp(E.x-P.x,E.z-P.z).toFixed(1)+' m')}}
+  if(ETM.LV==2)return plan2(ti);
   switch(ti){
   case 0:{/* get into bed for the count */if(P.hid==G.inbed)return;sub.noEvade=true;if(S1('at',0)==0){if(goTo(2.5,3.4,{light:0}))sub.at=1;return}if(useIt(c=>c.h==G.inbed,1.5,.78,2.6,{name:'get into bed'}))L('in bed');return}
   case 1:{/* the noticeboard: light on to read, then off */if(P.hid){leaveHide();return}
@@ -130,6 +205,6 @@ window.BOT=(()=>{const T={...ETM},{G,P,E,S}=ETM,$=i=>document.getElementById(i),
    goTo(42.5,24.2,{});return}}}
  function frame(){ETM.step(DT);frames++;if(!G.on||G.busy)wasOff=1;else if(wasOff){wasOff=0;drag=0;if(TT)lift();lastLook=null;sub={};path=null;goal=null;evade=null;evT=0;L('back at checkpoint: task '+(G.ti+1))}if(G.on&&!G.busy&&!G.paused)plan();else releaseAll()}
  return{setTouch(v){TT=v?1:0},get tfail(){return tfail.splice(0)},run(n,stopOn){for(let i=0;i<n;i++){frame();if(shots.length||(!G.on&&!G.win)||(stopOn&&stopOn()))break}const o={log:log.splice(0),shots:shots.splice(0),t:G.t,ti:G.ti,on:G.on,win:G.win};return o},
-  render(){ETM.lights(1/30);ETM.post(1/30);ETM.camera(0);ETM.draw()},
+  render(){/* the real game updates the lights every frame: settle them before a screenshot */for(let i=0;i<10;i++)ETM.lights(1/30);ETM.post(1/30);ETM.camera(0);ETM.draw()},
   vis(x,y,z){ETM.camera(0);ETM.scene.updateMatrixWorld(true);ETM.cam.updateMatrixWorld(true);const c=ETM.cam.position,ray=new THREE.Raycaster(),to=new THREE.Vector3(x,y,z),dir=to.clone().sub(c),d=dir.length();ray.set(c.clone(),dir.normalize());ray.camera=ETM.cam;ray.far=d+1;const skip=new Set();for(const o of[ETM.him,ETM.ghost])o.traverse(q=>skip.add(q));const hits=ray.intersectObjects(ETM.scene.children,true).filter(h=>!skip.has(h.object)&&!h.object.isSprite&&!h.object.isPoints&&h.object.visible!==false&&!(h.object.material&&h.object.material.transparent));const f=hits[0];return{dist:+d.toFixed(2),firstHit:f?+f.distance.toFixed(2):null,clear:!f||f.distance>d-.25||f.point.distanceTo(to)<.6,cand:ETM.cand?(ETM.cand.id||ETM.cand.label()):null}},
   state(){return{t:+G.t.toFixed(1),ti:G.ti,fl:[G.on,G.busy,G.paused,G.note?1:0,G.dead].join(""),P:[+P.x.toFixed(2),+P.z.toFixed(2)],hid:P.hid?P.hid.type:null,E:[E.st,+E.x.toFixed(1),+E.z.toFixed(1)],strikes:G.strikes,nz:Math.round(G.nz),calm:+G.calm.toFixed(1),cd:G.cdEnd?+(G.cdEnd-G.t).toFixed(1):0}},releaseAll,probe2(){const n0=aimN;frame();return{n:aimN-n0,lastAim,yaw:P.yaw,pitch:P.pitch,sub:JSON.stringify(sub)}},probe(){const y0=P.yaw;window.dispatchEvent(new MouseEvent('mousemove',{movementX:10,movementY:0,bubbles:true}));const y1=P.yaw;return{y0,y1,lock:!!document.pointerLockElement,drag,lastLook,kf:kf(),busy:G.busy,on:G.on,paused:G.paused,ti:G.ti,sub,urnOn:G.f.urnOn,Est:E.st,aim:(()=>{const c=ETM.cam.position,dx=19.5-c.x,dz=16.5-c.z;return[Math.atan2(-dx,-dz),Math.atan2(1.05-c.y,hyp(dx,dz)),c.x,c.y,c.z]})()}},dbg(){const c=ETM.cand;return{path:path&&path.slice(pi,pi+4),pi,goal,evade:evade&&(evade=='wait'?'wait':[evade.type,evade.bx,evade.bz]),sub,cand:c&&(c.id||c.label()),yaw:+P.yaw.toFixed(2),pitch:+P.pitch.toFixed(2),down:Object.keys(down).filter(k=>down[k]),doors:ETM.doors.filter(d=>hyp(d.cx-P.x,d.cz-P.z)<3).map(d=>({x:d.x,z:d.z,open:d.open,ang:+d.ang.toFixed(2),locked:d.locked}))}}}})();

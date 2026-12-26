@@ -9,7 +9,7 @@ function leave(){const h=P.hid;if(!h)return;P.hid=null;P.x=h.fx;P.z=h.fz;P.breat
 /* ---------- noise and senses ---------- */
 /* pl=1 means the player made it: it fills the noise meter, and a noisy night makes him hear further */
 function noise(x,z,r,why,pl){if(!G.on||G.grace>0)return;if(pl&&r>3.5){G.nz=Math.min(100,G.nz+(r-3.5)*1.6);G.nzp=[x,z]}
- const k=1+G.nz/100*.6,d=hyp(E.x-x,E.z-z)*(los(E.x,E.z,x,z)?1:1.35);if(d<r*DF()*k)hear(x,z,why,d)}
+ const k=(1+G.nz/100*.6)*(E.st=='bimah'&&E.mur?.6:1),d=hyp(E.x-x,E.z-z)*(los(E.x,E.z,x,z)?1:1.35);if(d<r*DF()*k)hear(x,z,why,d)}
 function hear(x,z,why,d){if(E.st=='wait'||E.st=='chase')return;
  if(E.st=='write'){if(roomAt(x,z)==roomAt(E.x,E.z)||d<5)penHear(why);return}
  if((E.st=='script'||E.st=='lured')&&d>6)return;
@@ -44,6 +44,7 @@ function goHome(){E.chk=null;E.cw=0;E.revisit=null;if(E.sc&&E.sc.length){E.st='s
  if(E.home=='write'){E.st='write';E.seated=0;E.pen=null;sitF(him,0);go(G.desk.x,G.desk.z);return}
  if(E.home=='guard'){E.st='guard';E.atG=0;go(G.guard.x,G.guard.z);return}
  if(E.home=='lured'){E.st='lured';E.ls=0;return}
+ if(E.home=='bimah'){E.st='bimah';E.bk=null;return}
  patrol()}
 /* searching: closest places to where he lost you first; places he saw you use or remembers before that */
 function beginSearch(x,z){E.st='search';E.t=0;const D=DIF(),lastU=G.used[G.used.length-1];
@@ -88,15 +89,16 @@ function ai(dt){E.t+=dt;E.seenT+=dt;const d=dP(),D=DIF();let v=canSee();
  if(P.hid){const lim=P.hid.type=='bed'?2.5:P.hid.type=='inbed'?0:2.2;if(d<lim&&!P.breath&&!['wait','write'].includes(E.st)){P.leak+=dt*DF();if(P.leak>1.3)return caught(P.hid.type,'you breathed while he stood right next to you')}else P.leak=Math.max(0,P.leak-dt*.5)}
  else if(d<.85&&E.st!='wait'&&G.grace<=0&&los(E.x,E.z,P.x,P.z))return caught('hall',G.why&&E.st=='chase'?G.why:'you walked right into him');
  /* he sees the beam of your light down a hall */
- if(['patrol','guard','search','fakeleave'].includes(E.st)&&seesBeam(E.st=='guard'?20:14)){E.gl=(E.gl||0)+dt;if(E.gl>.8){E.gl=0;G.why='he saw your light down the hall';G.calm=0;E.last=[P.x,P.z];E.st='investigate';E.t=0;go(P.x,P.z)}}else E.gl=0;
+ if(['patrol','guard','search','fakeleave','bimah'].includes(E.st)&&seesBeam(E.st=='guard'?20:14)){E.gl=(E.gl||0)+dt;if(E.gl>.8){E.gl=0;G.why='he saw your light down the hall';G.calm=0;E.last=[P.x,P.z];E.st='investigate';E.t=0;go(P.x,P.z)}}else E.gl=0;
  switch(E.st){
  case'wait':break;
  case'round':roundTick(dt);break;
  case'script':runScript(dt,ang);break;
  case'write':{if(!E.seated){if(!E.path)go(G.desk.x,G.desk.z);if(moveE(dt,1.25*ang)){E.seated=1;E.x=G.desk.sx;E.z=G.desk.sz;E.yaw=G.desk.yaw;sitF(him,1,1);X.chair({x:E.x,z:E.z});E.pen={s:'scr',t:rr(4,6),k:0}}}else{E.sp=0;E.yaw+=angd(E.yaw,G.desk.yaw)*dt*3;if(E.pen)penTick(dt)}break}
  case'guard':{const g=G.guard;if(!E.atG){if(!E.path)go(g.x,g.z);if(moveE(dt,1.4*ang)){E.atG=1;E.t=0;E.leg=rr(22,32)}break}E.sp=0;E.yaw+=angd(E.yaw,g.yaw+Math.sin(E.t*.45)*1.1)*dt*2;
-  if(E.t>E.leg){E.sc=[{go:[g.x-rr(5,8),g.z],sp:1.2},{wait:rr(2,4),face:-PI/2},{go:[g.x,g.z],sp:1.2},{fn:()=>{E.atG=1}}];E.st='script';E.home='guard';E.t=0}break}
- case'lured':luredTick(dt,ang);break;
+  if(E.t>E.leg){E.sc=[{go:[g.x+(g.leg||-1)*rr(5,8),g.z],sp:1.2},{wait:rr(2,4),face:-PI/2},{go:[g.x,g.z],sp:1.2},{fn:()=>{E.atG=1}}];E.st='script';E.home='guard';E.t=0}break}
+ case'lured':LV==1?luredTick(dt,ang):phoneTick(dt,ang);break;
+ case'bimah':bimahTick(dt,ang);break;
  case'patrol':{const at=moveE(dt,1.25*ang);if(at&&E.t>1){if(E.lamp){const l=E.lamp;E.lamp=null;if(l.on){l.on=0;X.click({x:l.x,y:2.6,z:l.z});if(!G.ev.lampsay&&hyp(l.x-P.x,l.z-P.z)<12){G.ev.lampsay=1;say('[a light switch clicks. The lamp goes out]',3)}}patrol();break}
    if(E.revisit){const h=E.revisit;E.revisit=null;E.checks=[{h,why:'you had hidden there before, and he came back to check'}];E.lostAt=[h.fx,h.fz];E.st='search';nextCheck();break}
    E.wt=(E.wt||0)+dt;E.yaw+=Math.sin(G.t*.8)*dt*.9;if(E.wt>rr(2,4)){E.wt=0;if(E.near>45){E.near=0;patrol(1)}else if(R()<[0,.16,.26][S.d]&&G.t>90&&!P.hid)lurk();else patrol()}}break}

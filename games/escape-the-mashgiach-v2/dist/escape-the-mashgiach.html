@@ -90,7 +90,7 @@ button.main{background:var(--bone);color:#11140f;border-color:var(--bone)}
 <div id="note" class="hide"><div id="notebox"></div></div>
 <section id="menu" class="scr hide"><h1>Escape the Mashgiach</h1>
 <p>1:07 AM, the power is out, and the real mashgiach went home at eleven.</p>
-<div class="row"><button class="main" id="go">Level 1: the dorm</button><button id="opt">Settings</button><button id="fs">Full screen</button></div>
+<div class="row"><button class="main" id="go">Level 1: the dorm</button><button class="main" id="go2">Level 2: the beis medrash</button><button id="opt">Settings</button><button id="fs">Full screen</button></div>
 <p style="font-size:14px;color:#b9b6a6">Wear headphones: you track him by ear. Contains sudden loud sounds and flashing light. Settings can reduce the flashing.</p></section>
 <section id="set" class="scr dim hide"><div class="box"><h2 id="seth">Settings</h2><ul id="todo" class="hide"></ul><canvas id="plan" width="920" height="580" class="hide"></canvas><div id="plog" class="hide"></div>
 <label>Volume<input type="range" id="sV" min="0" max="1" step=".05"></label>
@@ -353,6 +353,7 @@ const X={
  jam:snd((t,p)=>{const o=out(p,1.2);nz(o,t,700,'bandpass',1.5,6,.001,.25);for(const f of[310,620,1240,1990])tn(o,t,'square',f,.25,.001,.5,f*.7);nz(o,t+.05,180,'lowpass',1,5,.002,.6);tn(o,t,'sine',70,4,.002,.5,30)}),
  lock:snd((t,p)=>{const o=out(p,.5);nz(o,t,1900,'bandpass',4,1.4,.001,.04);nz(o,t+.12,900,'bandpass',3,1.8,.001,.07);tn(o,t+.12,'square',140,.2,.001,.06)}),
  buzz:snd((t,p)=>{const o=out(p,.2);for(const k of[0,.42]){const s=A.createOscillator(),g=A.createGain();s.type='square';s.frequency.value=152;g.gain.setValueAtTime(.12,t+k);g.gain.setValueAtTime(0,t+k+.3);const f=A.createBiquadFilter();f.type='lowpass';f.frequency.value=480;s.connect(f).connect(g).connect(o);s.start(t+k);s.stop(t+k+.31)}}),
+ bell:snd((t,p,v=1)=>{const o=out(p,.7,muf(p)?1800:0);for(let i=0;i<20;i++)for(const f of[1960,2940])tn(o,t+i*.055,'sine',f*rr(.99,1.01),v*.2,.001,.08)}),
  ring:snd((t)=>{const o=out(null,.6);for(let i=0;i<6;i++)tn(o,t+i*.13,'triangle',[880,1174,1396,1174,880,1174][i],.35,.004,.16)}),
  pen:snd((t,p,n=12,sl=1)=>{const o=out(p,.15);let q=t;for(let i=0;i<n;i++){nz(o,q,rr(3200,5200),'bandpass',2,.75,.02,rr(.05,.16)*sl,rr(2200,4200));q+=rr(.09,.24)*sl}}),
  chair:snd((t,p)=>{const o=out(p,.4);let q=t;for(let i=0;i<14;i++){q+=rr(.02,.05);tn(o,q,'sawtooth',rr(140,220),.25,.004,.04);nz(o,q,rr(400,800),'bandpass',6,.6,.002,.04)}}),
@@ -387,7 +388,7 @@ const E={x:30.5,z:10.5,yaw:-PI/2,st:'wait',path:null,pi:0,t:0,sp:0,step:0,see:0,
 const G={on:0,paused:0,t:0,light:1,strikes:0,tens:0,busy:0,obj:'',seq:[],flash:0,shake:0,ds:0,buzz:0,nbuzz:150,nlt:22,dead:0,uses:{bed:0,closet:0},ev:{},win:0,grace:0,cl:0,f:{},nz:0,calm:0,chat:[],mute:0,why:'',cp:null,ti:0};
 const DF=()=>[.82,1,1.17][S.d];
 /* difficulty changes what he does, not only how fast he is */
-const DIF=()=>({search:[1,2,3][S.d],wait:[0,.5,.85][S.d],fake:[0,.35,.65][S.d],keysTell:S.d==0,penWarn:[3,1,0][S.d],quietMove:[1.3,.35,.2][S.d],lies:[0,1,3][S.d],memory:S.d>=1,lightsOff:S.d>=1,tea:[24,18,13][S.d],urn:[18,15,12][S.d],round:[1.05,1.25,1.4][S.d],sweepPeek:S.d==2,buzz:[2,3.2,4][S.d]});
+const DIF=()=>({search:[1,2,3][S.d],wait:[0,.5,.85][S.d],fake:[0,.35,.65][S.d],keysTell:S.d==0,penWarn:[3,1,0][S.d],quietMove:[1.3,.35,.2][S.d],lies:[0,1,3][S.d],memory:S.d>=1,lightsOff:S.d>=1,tea:[24,18,13][S.d],urn:[18,15,12][S.d],round:[1.05,1.25,1.4][S.d],sweepPeek:S.d==2,buzz:[2,3.2,4][S.d],listen:[1.6,2.4,3.2][S.d],ln:[2.4,1.6,1][S.d],brk:[50,40,32][S.d],pry:[15,17,19][S.d],bimahSp:[.55,.62,.7][S.d],rush:[2.2,2.6,2.9][S.d]});
 const clockAt=t=>{const m=67+(t/15|0);return(m/60|0)+':'+String(m%60).padStart(2,'0')};
 const clock=()=>clockAt(G.t);
 const after=(s,f)=>G.seq.push({t:G.t+s,f});
@@ -396,17 +397,18 @@ const val=f=>typeof f=='function'?f():f;
 const own=()=>G.own;
 
 /* ---------- where things are, in the words the boys use ---------- */
-function locName(x,z){const r=roomAt(x,z);if(r)return r.n.length>2?'in the '+r.n.toLowerCase().replace('his ',''):'in '+r.n;
- let hall='hall';if(LV==1)hall=z<12.5?'front hall':z>17.5?'back hall':x<4.5?'west corridor':'east corridor';
+const RN={Seforim:'seforim room',Coats:'coat room',Electric:'electric room',Store:'store room',Linen:'linen room','His office':'office',Entry:'entry'},rn=n=>n.length>2?'the '+(RN[n]||n.toLowerCase()):n;
+function locName(x,z){const r=roomAt(x,z);if(r)return 'in '+rn(r.n);
+ let hall='hall';if(LV==1)hall=z<12.5?'front hall':z>17.5?'back hall':x<4.5?'west corridor':'east corridor';else{hall='beis medrash';if(hyp(x-22.5,z-15)<4.6)return 'by the bimah'}
  const fd=doors.filter(d=>!d.fire&&rm(d.r)).map(d=>({d,q:hyp(d.cx-x,d.cz-z)})).sort((a,b)=>a.q-b.q)[0];
- if(fd&&fd.q<3.6){const n=rm(fd.d.r).n;return 'in the '+hall+' by '+(n.length>2?'the '+n.toLowerCase().replace('his ',''):n)}
+ if(fd&&fd.q<3.6)return 'in the '+hall+' by '+rn(rm(fd.d.r).n);
  return 'in the '+hall}
 
 /* ---------- group chat on the phone ---------- */
 function msg(who,txt,img,hold=7,o={}){if(S.mute&&!o.force){G.missed=(G.missed||0)+1;G.chat.push({who,txt:(txt||'(photo)')+'  [missed: chat was off]',t:clock()});return}
  X.buzz();if(G.on&&!o.quiet)noise(P.x,P.z,DIF().buzz*(P.hid?1.25:1),'your phone buzzed',1);
  const m=document.createElement('div');m.className='m'+(who=='Unknown number'?' u':'');const b=document.createElement('b');b.textContent=who;m.append(b,txt||'');if(img){const i=new Image;i.src=img;i.alt='Photo of you from behind';m.append(i)}
- const q=$('msgs');q.prepend(m);while(q.children.length>3)q.lastChild.remove();after(hold,()=>m.remove());G.chat.push({who,txt:txt||'(photo)',t:clock()})}
+ const q=$('msgs');q.prepend(m);/* a short landscape phone screen keeps one message, so the stick stays clear */while(q.children.length>(innerHeight<520?1:3))q.lastChild.remove();after(hold,()=>m.remove());G.chat.push({who,txt:txt||'(photo)',t:clock()})}
 const mt=()=>{$('bM').textContent=S.mute?'Chat off':'Chat on';$('bM').classList.toggle('off',!!S.mute)};
 function mute(){S.mute=!S.mute;saveS();mt();if(S.mute){$('msgs').innerHTML=''}if(G.on)say(S.mute?'Group chat muted. No buzzing, but you will miss where they see him.':'Group chat on. Every message buzzes, and he can hear it.',4)}
 
@@ -431,7 +433,8 @@ function hideNote(){if(!G.note)return;G.note=0;$('note').classList.add('hide')}
 /* ---------- items ---------- */
 const items=[];const glowT=tex(cv(64,64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'rgba(255,244,205,.95)');q.addColorStop(.25,'rgba(255,236,180,.35)');q.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=q;g.fillRect(0,0,64,64)}));
 const avail=o=>!o.avail||o.avail();
-function item(o){items.push(o);if(o.m)scene.add(o.m);if(o.m&&!o.dim){o.gl=new T.Sprite(new T.SpriteMaterial({map:glowT,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}));o.gl.position.set(o.m.position.x,o.m.position.y+(o.gy||.06),o.m.position.z);const z=o.id?.75:.4;o.gl.scale.set(z,z,z);scene.add(o.gl)}inter.push(o);return o}
+/* small things in the dark (dim) only glint when your light is on them */
+function item(o){items.push(o);if(o.m)scene.add(o.m);if(o.m){if(o.dim)o.glint=1;o.gl=new T.Sprite(new T.SpriteMaterial({map:glowT,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}));o.gl.position.set(o.m.position.x,o.m.position.y+(o.gy||.06),o.m.position.z);const z=o.glint?.42:o.id?.75:.4;o.gl.scale.set(z,z,z);scene.add(o.gl)}inter.push(o);return o}
 function clearItems(){for(const o of items){if(o.m)scene.remove(o.m);if(o.gl)scene.remove(o.gl);const i=inter.indexOf(o);if(i>=0)inter.splice(i,1)}items.length=0}
 function drop(o){const i=inter.indexOf(o);if(i>=0)inter.splice(i,1);if(o.m)scene.remove(o.m);if(o.gl)scene.remove(o.gl);const j=items.indexOf(o);if(j>=0)items.splice(j,1)}
 function syncItems(){for(const o of items){const a=avail(o);if(o.m)o.m.visible=a;if(o.gl&&!a)o.gl.visible=false}}
@@ -604,6 +607,214 @@ TASKS[1]=[
 /* mid-task checkpoint: after the lock jams, if you are caught he starts his sweep again */
 const MID1={spawn:[20.5,24.6,0],hideIn:1,enter(){Object.assign(E,{x:42.5,z:19.4,yaw:-PI/2,path:null});lockdown(1)}};
 
+/* ==== p5b-level2.js ==== */
+/* ================= LEVEL 2: THE BEIS MEDRASH ================= */
+const BX=22.5,BZ=15,BOX={x:4.5,y:1.5,z:27.6},PAY={x:1.7,y:1.45,z:4.5},WALLP={x:24.5,y:1.45,z:27.8},BAR={x:32.9,y:.62,z:3.2};
+/* the corners of his walk round the bimah */
+const BC=[[19.5,12.5],[25.5,12.5],[25.5,17.5],[19.5,17.5]];
+MAP[2]=()=>{WH=3.9;carve(1,9,44,20);
+ addRooms([['n1',1,2,7,7,'Entry'],['a2',9,2,17,7,'Seforim'],['a3',19,2,27,7,'Shiur room'],['n6',29,2,35,7,'Store'],['c5',37,2,44,7,'His office'],['b1',1,22,7,27,'Electric'],['c4',9,22,17,27,'Coats'],['b3',19,22,27,27,'Tea room'],['b4',29,22,35,27,'Otzar'],['s3',37,22,44,27,'Basement']]);
+ addDoors([[4,8,-1,'n1'],[13,8,-1,'a2'],[23,8,-1,'a3'],[32,8,-1,'n6'],[40,8,-1,'c5'],[4,21,1,'b1'],[13,21,1,'c4'],[23,21,1,'b3'],[32,21,1,'b4'],[40,21,1,'s3']],
+  {s3:()=>G.f.forced||G.f.power&&P.key?'':!P.key?'Locked: a deadbolt, and a magnet lock.':'The deadbolt would turn, but the magnet lock holds. No power.'});
+ PTS[2]=[[2.5,9.5],[14.5,9.5],[25.5,9.5],[33.5,9.5],[42.5,9.5],[8.5,12.5],[17.5,12.5],[33.5,12.5],[43.5,12.5],[8.5,16.5],[17.5,16.5],[27.5,16.5],[43.5,16.5],[6.5,20.5],[14.5,20.5],[24.5,20.5],[33.5,20.5],[43.5,20.5]]};
+
+/* benches and tables: the table is a hiding place */
+function tableRow(x,z,w,dir){/* table cell z, bench cell z-dir; open side faces dir */for(let i=0;i<w;i++)furn[I(x+i,z)]=furn[I(x+i,z-dir)]=1;const cx=x+w/2,cz=z+.5;bx('plank',cx,.78,cz,w-.1,.06,.86);bx('plank',cx,.7,cz-dir*.36,w-.3,.1,.04);for(const a of[-1,1])for(const b of[-.34,.34])bx('plank',cx+a*(w/2-.15),.38,cz+b,.08,.76,.08);
+ bx('plank',cx,.45,cz-dir*.95,w-.2,.05,.36);for(const a of[-1,1])bx('plank',cx+a*(w/2-.3),.22,cz-dir*.95,.06,.44,.32);
+ for(let i=0;i<w*1.6;i++){const bxx=x+rr(.3,w-.3);for(let k=0;k<1+R()*2.5;k++)bx(pick(['b0','b1','b2','hat']),bxx,.835+k*.05,cz+rr(-.06,.22)*dir,.2,.05,.28,rr(-.25,.25))}
+ hides.push({type:'bed',table:1,x:cx,z:cz+dir*.1,y:.42,yaw:dir>0?PI:0,fx:(cx|0)+.5,fz:cz+dir,r:1.9,n:0,bx:cx,bz:cz+dir*.2})}
+function bookcase(x,z,w=1){for(let i=0;i<w;i++){furn[I(x+i,z)]=opq[I(x+i,z)]=1;for(const b of[-1,1])add(new T.PlaneGeometry(1,2.2),'books',x+i+.5,1.2,z+.5+b*.44,0,b>0?0:PI)}bx('plank',x+w/2,2.36,z+.5,w,.1,.98);bx('plank',x+w/2,.05,z+.5,w,.1,.94);for(const e of[0,w])bx('plank',x+e+(e?-.02:.02),1.2,z+.5,.05,2.3,.94)}
+/* someone learning: a seated figure leaning over a sefer */
+function learner(x,z,ry){const g=new T.Group(),c=new T.Mesh(CS,M.cloth);c.castShadow=true;g.add(c);const h=makeHead(0);h.position.set(0,2.17,.03);h.scale.setScalar(1.12);g.add(h);for(const a of[-1,1]){const u=new T.Mesh(cyl(.06,.05,.5,8),M.cloth);u.position.set(a*.25,1.66,.2);u.rotation.x=-.95;g.add(u)}g.scale.setScalar(.88);g.position.set(x,-.86,z);g.rotation.y=ry;WR.add(g);const l={g,h,x,z,ry};learners.push(l);return l}
+function fuseMesh(x,y,z,dead){const g=new T.Group(),b=new T.Mesh(cyl(.045,.045,.16,12),dead?M.hat:M.white);g.add(b);for(const a of[-1,1]){const c=new T.Mesh(cyl(.052,.052,.04,12),M.brass);c.position.y=a*.09;g.add(c)}g.position.set(x,y,z);return g}
+/* hook numbers: one painted strip above each row of coats */
+function hookStrip(list,z,ry){const c=cv(2304,64,(g,a,b)=>{g.fillStyle='#cfc8ad';g.fillRect(0,0,a,b);grime(g,a,b,10,'40,30,10',.25,60);g.fillStyle='#1b1d19';g.textAlign='center';g.textBaseline='middle';g.font=`900 50px ${SERIF}`;for(const[x,n]of list)g.fillText(String(n),(ry?18-x:x-9)/9*a,b/2+3)});const m=new T.Mesh(new T.PlaneGeometry(9,.25),std({map:tex(c)}));m.position.set(13.5,2.16,z);m.rotation.y=ry;m.receiveShadow=true;WR.add(m)}
+
+DRESS[2]=()=>{
+ for(const x of[2,9,16,28,35]){tableRow(x,10,4,-1);tableRow(x,19,4,1)}
+ for(const x of[3,11,29,37])bookcase(x,14,6);
+ /* bimah */for(let x=20;x<=24;x++)for(let z=13;z<=16;z++)furn[I(x,z)]=1;bx('plank',22.5,.15,15,5,.3,4);for(const z of[13.1,16.9])bx('plank',22.5,1.1,z,5,.08,.1);for(const x of[20.1,24.9]){bx('plank',x,1.1,13.7,.1,.08,1.3);bx('plank',x,1.1,16.3,.1,.08,1.3)}for(let i=0;i<=10;i++)for(const z of[13.1,16.9])add(cyl(.025,.025,.8,6),'plank',20.1+i*.48,.7,z);bx('plank',22.5,.75,15,1.7,.9,1.1);bx('b1',22.5,1.23,15,1.8,.05,1.2);bx('plank',20.45,.7,15,.5,.8,.6);addLamps([[23.4,15.35,1,1.24]]);
+ for(const[x,z]of[[7,12.6],[15.2,17.3],[27,12.7],[34,17.2],[42.5,12.6]]){furn[I(x,z)]=1;const a=(x|0)+.5,b=(z|0)+.5;bx('plank',a,.55,b,.5,1.1,.4);bx('plank',a,1.14,b,.6,.05,.5)}
+ for(const[x,z,y]of[[4.4,11.45,PI],[11.6,18.45,0],[17.5,11.45,PI],[30.5,18.45,0],[36.6,11.45,PI]])learner(x,z,y);
+ {const l=learner(3.6,18.45,0);l.extra=1;l.g.visible=false}
+ /* entry: the payphone on the west wall */
+ closet(1,7,1,0);closet(7,7,-1,0);desk(6,3);windowAt(3.5,2.03,1);radiator(3.5,2.1);cup(2.2,2.5);
+ bx('metal',1.07,1.45,4.5,.14,.62,.34);bx('hat',1.15,1.62,4.38,.05,.24,.07);bx('hat',1.15,1.38,4.6,.04,.16,.14);bx('white',1.145,1.28,4.4,.01,.08,.1);addSign(sign([['Payphone',1],['14',1.4]],.34,.24,90,'#cfc8ad'),1.03,2.02,4.5,PI/2);
+ /* seforim room */
+ bookcase(9,4,3);bookcase(15,4,3);bookcase(9,2,2);closet(17,7,-1,0);desk(12,2,2);bx('paper',12.9,.795,2.65,.34,.01,.26,.2);rm('a2').deskp=[16.5,.02,2.6];
+ tableRow(20,3,3,1);tableRow(24,3,3,1);closet(19,7,1,0);windowAt(23.5,2.03,1);rm('a3').deskp=[25.4,.82,3.5];cup(19.6,5.5);
+ /* store: shelves, and an iron bar against the east wall */
+ /* store: shelves on the back wall; the iron bar leans on them, straight ahead of the door */store('n6');bx('plank',32.9,.04,3.34,.5,.08,.2);
+ desk(39,3,3);closet(37,7,1,0);closet(44,7,-1,0);windowAt(38.5,2.03,1);windowAt(43.5,2.03,1);books(41,.79,3.4,.7,0);rm('c5').deskp=[44.5,.02,2.6];
+ /* electric room: the fuse box, three slots and a main switch */
+ closet(1,22,1,0);closet(7,22,-1,0);bx('metal',4.5,1.5,27.93,1.3,1.3,.14);bx('lampOff',4.5,1.5,27.84,1.1,1.1,.05);for(let i=0;i<3;i++)bx('hat',4.2+i*.3,1.55,27.8,.16,.34,.05);bx('metal',5.05,1.5,27.8,.08,.34,.08);bx('plank',5.05,1.66,27.74,.05,.18,.05);for(const x of[4.1,4.5,4.9])bx('metal',x,3,27.93,.06,1.7,.06);rm('b1').deskp=[6.5,.02,27.4];
+ 
+ G.fm=[0,1,2].map(i=>{const m=fuseMesh(4.2+i*.3,1.55,27.74,i==2);m.visible=i==2;WR.add(m);return m});
+ /* coat room: two rows of hooks, numbered, and the hook list above them */
+ coatRows(9,9,[[22.45,0,4],[27.5,PI,-1]]);closet(9,25,1,0);closet(17,24,-1,0);
+ {const B=coats.filter(c=>c.z>25).sort((a,b)=>a.x-b.x),A=coats.filter(c=>c.z<25).sort((a,b)=>a.x-b.x);B.forEach((c,i)=>c.num=i+1);A.forEach((c,i)=>c.num=10+i);
+  hookStrip(B.map(c=>[c.x,c.num]),27.955,PI);hookStrip(A.map(c=>[c.x,c.num]),22.045,0);
+  addSign(sign([['Coat hooks',1],['second seder',.7],['______  .  .  ______',.6],['______  .  .  ______',.6],['______  .  .  ______',.6],['______  .  .  ______',.6]],.9,.75,64),13.5,2.6,27.95,PI)}
+ /* tea room: the wall phone on the far wall */
+ tableRow(20,26,3,-1);desk(26,27);bx('metal',26.5,.95,27.5,.28,.34,.28);closet(27,22,-1,0);cup(19.6,22.6);rm('b3').deskp=[22.5,.82,26.5];
+ bx('hat',24.5,1.45,27.95,.26,.4,.08);bx('white',24.42,1.48,27.89,.07,.3,.06);bx('metal',24.57,1.42,27.9,.08,.14,.02);bx('metal',24.5,1.05,27.97,.02,.6,.02);addSign(sign([['Entry payphone: 14',1]],.4,.1,60),24.5,1.78,27.95,PI);
+ bookcase(29,24,2);bookcase(33,24,3);bookcase(29,27,7);closet(29,22,1,0);rm('b4').deskp=[34.5,.02,26.4];
+ addLamps([[4.5,12.5],[40.5,17.5]]);addLamps([[12,12.5],[19,12.5],[26,12.5],[33,12.5],[40.5,12.5],[4.5,17.5],[12,17.5],[19,17.5],[26,17.5],[33,17.5]],0);
+ addSign(sign([['בית מדרש',1.3],['Quiet. Someone is learning.',.75]],1.1,.5,60),6.4,1.7,9.02,0);addSign(sign([['Last one out',1],['counts the hats.',1]],.8,.5,62),16,1.7,9.02,0);addSign(sign([['Basement',1]],.8,.24,100,'#23483a','#d8e6cf'),38.5,2.1,20.98,PI);addSign(sign([['חשמל',1.3],['Electric',.8]],.6,.4,90,'#6b2420','#e8dcc4'),2.8,1.75,20.98,PI)};
+SPAWN[2]=[[2.5,5,PI+.5],[4.5,24.5,0],[17.5,16.5,0],[13.5,5.5,PI],[16.5,24.5,-PI/2],[13.5,25,0],[24.5,24.5,0]];
+
+/* ---------- placing the things you need ---------- */
+PLACE[2]=()=>{P.bat=45;G.light=0;G.bright=0;G.silT=0;E.mur=0;E.freeze=0;
+ for(const l of learners){l.g.visible=!l.extra;l.awake=0;l.q=0;l.hush=0;l.told=0;l.look=0;l.h.rotation.y=0;l.g.rotation.set(0,l.ry,0)}
+ G.fm.forEach((m,i)=>m.visible=i==2);deadFuse();
+ /* his hook: always in the back row, which you see from the door */
+ const back=coats.filter(c=>c.num<=9),his=pick(back),F=shuffle(FIRST.slice()),L=shuffle(LAST.slice());let k=0;
+ for(const c of coats){c.chk=0;c.his=c==his;c.who=c.his?null:L[k]+', '+F[k++]}G.hk=his;
+ for(const d of doors)hinge(d,0);const dr=id=>doors.find(d=>d.r==id);hingeAway(dr('a2'),12.9);hingeAway(dr('b1'),BOX.x);hingeAway(dr('b3'),WALLP.x);hingeAway(dr('n6'),BAR.x);hingeAway(dr('c4'),his.x);
+ item({id:'boxr',x:BOX.x,y:BOX.y,z:BOX.z,r:2.4,dim:1,read:1,hold:1.2,avail:()=>!G.f.boxRead,can:()=>G.light,label:()=>G.light?'Hold to open the fuse box':'Too dark to see the fuse box. Turn your light on',use:readBox});
+ item({id:'fuse1',x:20.4,y:1.16,z:15,r:2.2,gy:.1,m:fuseMesh(20.4,1.16,15),hold:.8,avail:()=>!G.f.f1&&G.f.boxRead,label:()=>'Hold to lift the fuse off the bimah'+(P.crouch?'':' (crouch first)'),
+  tick:()=>{if(!P.crouch&&R()<.06)noise(20.4,15,4,'the fuse scraped on the bimah',1)},
+  use(){G.f.f1=1;X.click({x:20.4,y:1.2,z:15});say('One. It is warm, as if somebody had been holding it.',4);if(E.st=='bimah'){E.freeze=G.t+5;E.mur=0}}});
+ item({id:'fuse2',x:12.9,y:.83,z:2.6,r:2,dim:1,m:fuseMesh(12.9,.83,2.6),hold:.6,avail:()=>!G.f.f2&&G.f.boxRead,can:()=>G.light,label:()=>G.light?'Take the fuse':'Too dark to find it. Turn your light on',
+  use(){G.f.f2=1;X.click({x:12.9,y:.9,z:2.6});silence(9);say('Behind you, the whole beis medrash has stopped learning.',4);after(9.5,()=>{X.mutter({x:13.5,y:1.3,z:9.3});say('[one voice, just outside the door]',2.5)})}});
+ /* the fuse box: two fuses in, then the main switch. Let go between steps if you need to */
+ const stg=()=>G.f.fitP||0;
+ item({id:'box',x:BOX.x,y:BOX.y,z:BOX.z,r:2.4,dim:1,hold:3.6,avail:()=>G.f.boxRead&&G.f.f1&&G.f.f2&&!G.f.bang,prog:stg,
+  setP:v=>{const a=stg();G.f.fitP=v;for(const[s,i]of[[1.4,0],[2.8,1]])if(a<s&&v>=s){G.f.fitP=s;G.fm[i].visible=true;useH=0;X.clunk(BOX);noise(BOX.x,BOX.z,7,'a fuse clunked into the box',1);say(i?'Both fuses are in. Last, the main switch.':'One in. Let go and listen. Then hold again.',3)}},
+  label:()=>stg()<1.4?'Hold to fit the bimah fuse':stg()<2.8?'Hold to fit the seforim fuse':'Hold to throw the main switch',use:bang});
+ item({id:'box2',x:BOX.x,y:BOX.y,z:BOX.z,r:2.4,dim:1,hold:2.4,avail:()=>G.ti>=6&&P.spare&&!G.f.power,prog:()=>G.f.sp2||0,can:()=>G.t>(G.f.cool||0),
+  setP:v=>{const a=G.f.sp2||0;G.f.sp2=v;if(a<1.4&&v>=1.4){G.f.sp2=1.4;G.f.route=G.f.route||'power';useH=0;deadFuse();X.clunk(BOX);noise(BOX.x,BOX.z,7,'a fuse clunked into the box',1);say('His spare is in. Throw the switch, and run.',3)}},
+  label:()=>(G.f.sp2||0)<1.4?'Hold to fit his spare fuse':G.t<=(G.f.cool||0)?'The breaker is still hot':G.f.trips?'Hold to throw the main switch again':'Hold to throw the main switch',use:powerOn});
+ /* coat pockets: one of them is his */
+ for(const c of coats)item({x:c.x,y:1.3,z:c.z,r:1.6,dim:1,hold:.9,coat:c,avail:()=>G.ti>=4&&!P.spare&&!c.chk,label:()=>'Hold to check the pockets (hook '+c.num+')',
+  use(){if(c.his){P.spare=1;P.key=1;X.keys({x:c.x,y:1.2,z:c.z},.5);say('Two fuses wrapped in paper. Under them, a ring of keys. His.',4);return}
+   c.chk=1;G.f.wrong=(G.f.wrong||0)+1;X.rustle({x:c.x,y:1.3,z:c.z},.8);noise(c.x,c.z,4.5,'a coat hanger rattled',1);say('Not his. Sewn in the collar: '+c.who+'.',3.5);
+   if(G.f.wrong==2&&!S.mute)after(2,()=>msg('Unknown number','his is the one nobody signed for',0,8))}});
+ item({id:'hooks',x:13.5,y:2.6,z:27.85,r:3.2,dim:1,read:1,hold:.8,avail:()=>G.ti>=3,can:()=>G.light,label:()=>G.light?'Hold to read the hook list':'Too dark to read. Turn your light on',use:readHooks});
+ /* the tea room phone: call the payphone, and he goes to answer it */
+ const wm=new T.Mesh(cyl(.001,.001,.001),M.metal);wm.position.set(WALLP.x,WALLP.y,WALLP.z);
+ item({id:'wphone',x:WALLP.x,y:WALLP.y,z:WALLP.z,r:2.2,m:wm,gy:.05,hold:2.2,avail:()=>G.ti>=5&&(!G.f.dialed||again()),label:()=>'Hold to dial 14, the entry payphone'+(G.f.dialed?' again':''),
+  tick:(h,dt)=>{G.dl=(G.dl||0)-dt;if(G.dl<=0){G.dl=.32;X.click({x:WALLP.x,y:1.5,z:WALLP.z})}},use:dial});
+ const bar=new T.Mesh(cyl(.022,.022,1.15,8),M.metal);bar.position.set(BAR.x,BAR.y,BAR.z);bar.rotation.x=-.24;bar.castShadow=true;
+ item({id:'bar',x:BAR.x,y:BAR.y,z:BAR.z,r:2,gy:.2,m:bar,avail:()=>G.ti>=6&&!P.bar&&!G.f.power,label:()=>'Take the iron bar (to force the basement door)',use(){P.bar=1;G.f.route=G.f.route||'force';X.clang({x:BAR.x,y:.3,z:BAR.z});say('Heavy and cold. This will be loud.',3)}});
+ item({id:'pry',x:40.5,y:1.1,z:21.1,r:1.9,dim:1,hold:4.5,avail:()=>P.bar&&!G.f.forced&&doors.find(d=>d.r=='s3').locked,can:()=>P.key,prog:()=>G.f.pryP||0,
+  setP:v=>{const a=G.f.pryP||0;G.f.pryP=v;for(const s of[1.5,3])if(a<s&&v>=s){G.f.pryP=s;useH=0;heave()}},
+  label:()=>!P.key?'Locked. You need his key first':'Hold to heave on the iron bar ('+((G.f.pryP||0)<1.5?1:(G.f.pryP||0)<3?2:3)+' of 3)',
+  tick:(h,dt)=>{G.pk=(G.pk||0)-dt;if(G.pk<=0){G.pk=.4;X.creak({x:40.5,y:1.1,z:21.2},1.2)}},use(){heave();G.f.forced=1;const d=doors.find(d=>d.r=='s3');d.locked=false;d.open=1;X.slam({x:40.5,z:21.4});say('The magnet lock tears out of the frame. The door will never shut again.',4)}});
+ extras(3,'b4',['n1','b1'],1)};
+
+function readBox(){X.creak({x:BOX.x,y:1.5,z:BOX.z},.6);G.f.boxRead=1;
+ showNote('Inside the fuse box',[['1   Beis medrash lights . . . . . empty'],['2   Rooms and halls . . . . . empty'],['3   Basement door . . . . . in place'],['Taped inside the lid, in pencil:','dim'],['“Pulled 1 and 2, so he would think we had all gone to bed.'],['One is on the bimah. One is in the seforim room.'],['Put them back and throw the main switch, and the basement opens.”']],'The basement door has a magnet lock. With no power, it stays shut.')}
+function readHooks(){X.paper({x:13.5,y:2.5,z:27.7});G.f.readHooks=1;const l=coats.filter(c=>!c.his).sort((a,b)=>a.who<b.who?-1:1).map(c=>[c.who+'  . . . .  hook '+c.num]);
+ showNote('Coat hooks, second seder',l,'Seventeen hooks. Sixteen names.')}
+
+/* ---------- the learners: your light stops them, and he hears the silence ---------- */
+function silence(s){G.silT=G.t+s;hush(s*.8);if(E.st=='bimah')E.mur=0}
+function learn(dt){if(LV!=2||!G.on||G.busy)return;const D=DIF();lv2(dt);
+ for(const l of learners){if(!l.g.visible)continue;const d=hyp(l.x-P.x,l.z-P.z),seen=inView(l.x,1.1,l.z,.5)&&los(P.x,P.z,l.x,l.z),me=Math.atan2(P.x-l.x,P.z-l.z);
+  const lit=G.light&&!P.hid&&d<7&&inView(l.x,1.1,l.z,.9)&&los(P.x,P.z,l.x,l.z);
+  if(lit){l.q+=dt;l.hush=G.t+3;if(l.q>D.ln&&!l.told){l.told=1;quiet(l)}}else{l.q=Math.max(0,l.q-dt*.6);if(!l.q)l.told=0}
+  if(l.awake&&!P.hid&&!P.crouch&&d<2.8&&G.t>(l.said||0)){l.said=G.t+20;X.mutter({x:l.x,y:1.4,z:l.z});X.mutter({x:l.x,y:1.4,z:l.z});noise(l.x,l.z,11,'a learner called out when you walked past him',1);say(pick(['“Who is walking there?”','“Someone is up. Over here.”']),2.5)}
+  /* the head: down over the sefer while you watch. When you look away, or light him up, it turns to you */
+  const want=l.look||G.t<l.hush?cl(angd(l.ry,me),-2.4,2.4):!seen&&(G.f.f1||d<6)?cl(angd(l.ry,me),-2.4,2.4)*(G.f.f2?1:.5):0;
+  if(!seen||G.t<l.hush||l.look)l.h.rotation.y=lerp(l.h.rotation.y,want,1-Math.exp(-dt*(G.t<l.hush?6:2)));
+  l.g.rotation.x=G.t<l.hush||l.look||G.t<G.silT?0:.06+Math.sin(G.t*1.9+l.x)*.05}
+ /* one voice at a time, never right next to you, none while the room is silent */
+ G.ln=(G.ln??2)-dt;if(G.ln<=0&&G.t>G.silT&&!G.f.power){G.ln=rr(.7,1.5);const c=learners.filter(l=>l.g.visible&&G.t>l.hush&&hyp(l.x-P.x,l.z-P.z)>2.5);if(c.length){const l=pick(c);X.mutter({x:l.x,y:1.1,z:l.z})}}}
+function quiet(l){G.woke=(G.woke||0)+1;if(!G.ev.qtip){G.ev.qtip=1;say('He stopped learning when your light touched him. The silence carries.',4)}
+ if(['chase','investigate','search','lured'].includes(E.st))return;G.why='a learner went quiet when your light touched him';G.calm=0;E.st='investigate';E.t=0;E.last=[l.x,l.z];go(l.x,l.z);if(E.home=='bimah')E.bk=null}
+
+/* ---------- his walk round the bimah ---------- */
+function bimahTick(dt,ang){const D=DIF(),d=dP();if(G.t<(E.freeze||0)){E.sp=0;E.mur=0;E.yaw+=angd(E.yaw,Math.atan2(20.4-E.x,15-E.z))*dt*2;return}
+ if(E.bk==null){let b=0,bd=99;BC.forEach((c,i)=>{const q=hyp(c[0]-E.x,c[1]-E.z);if(q<bd)bd=q,b=i});E.bk=b;E.bs=0;E.bsi=0}
+ const c=BC[E.bk];
+ if(E.bs==0){if(!E.bsi){E.bsi=1;go(c[0],c[1])}E.mur=G.t>G.silT?1:0;if(moveE(dt,D.bimahSp*ang)){E.bs=1;E.t=0;E.mur=0;E.bl=D.listen*rr(.8,1.25)}}
+ else{E.sp=0;E.mur=0;E.yaw+=angd(E.yaw,Math.atan2(c[0]-BX,c[1]-BZ)+Math.sin(E.t*.9)*.7)*dt*2.5;
+  /* he has stopped to listen: anything that moves near him now, he hears */
+  if(!P.hid&&d<7.5*DF()&&P.moving>D.quietMove){G.why='you moved while he stood still and listened';G.calm=0;E.st='investigate';E.t=0;E.last=[P.x,P.z];go(P.x,P.z);E.bk=null;return}
+  if(E.t>E.bl){E.bs=0;E.bsi=0;E.bk=(E.bk+1)%4}}
+ if(E.mur){E.mt=(E.mt||0)-dt;if(E.mt<=0){E.mt=rr(.8,1.3);X.mutter({x:E.x,y:1.6,z:E.z})}}}
+function bimahHome(){Object.assign(E,{home:'bimah',st:'bimah',bk:null,sc:null,pen:null,seated:0});sitF(him,0)}
+
+/* ---------- the fuse box goes wrong ---------- */
+function bang(){G.f.bang=1;G.f.fitP=3.6;useH=0;holdT=0;checkpoint(MID2);X.jam(BOX);X.slam(BOX);G.shake=.7;G.ds=.6;G.flash=S.r?.15:.5;G.flick=1.4;hush(4);
+ say('The main switch bangs and spits sparks. The third fuse was dead all along.',5);
+ after(1.2,()=>msg('Avi','WHAT WAS THAT',0,6));after(2.4,()=>msg('Yanky','hes running',0,6));
+ after(10,()=>{if(!G.ev.unk){G.ev.unk=1;G.cph='C';sysMsg('A number you don\'t have was added to the group.');after(3,()=>msg('Unknown number','the third fuse was dead. he keeps spares in his coat',0,9))}});rush(0)}
+function rush(mid){/* he runs to the electric room, looks in, searches it, then stands at its door */
+ E.sc=[{go:[4.5,19.4],sp:mid?1.6:DIF().rush},{wait:2.5,face:0},{fn:()=>{G.why=G.why||'the fuse box banged';beginSearch(BOX.x,24.5)}}];
+ E.home='guard';G.guard={x:4.5,z:19.6,yaw:0,leg:1};E.st='script';E.t=0;E.pen=null;E.bk=null;E.mur=0;sitF(him,0)}
+const MID2={spawn:[16.5,24.5,-PI/2],hideIn:1,enter(){Object.assign(E,{x:BC[1][0],z:BC[1][1],path:null});rush(1)}};
+
+/* ---------- the payphone ---------- */
+/* after the breaker trips he is back at the basement door: one more call is allowed, and he listens for less time */
+const again=()=>G.ti==6&&G.f.trips&&G.f.cb&&!G.f.dial2&&!G.f.power&&!G.f.forced;
+function dial(){if(G.f.dialed){G.f.dial2=1;G.f.answered=0;G.f.goPh=0;G.f.cb=0}G.f.dialed=1;X.click({x:WALLP.x,y:1.5,z:WALLP.z});say('You hang up. Far off, in the entry, a bell starts ringing.',4);after(3,()=>{G.f.ring=1;G.rt=0})}
+function ringTick(dt){if(!G.f.ring||G.f.answered)return;G.rt-=dt;if(G.rt<=0){G.rt=2.7;X.bell({x:1.2,y:1.6,z:4.5},1);silence(2.2);
+  if(['guard','script','patrol','bimah','search','investigate','lurk','fakeleave'].includes(E.st)&&!G.f.goPh){G.f.goPh=1;E.st='lured';E.home='guard';E.ls=0;E.lsi=0;E.sc=null;E.mur=0}}}
+function phoneTick(dt,ang){
+ if(E.ls==0){if(!E.lsi){E.lsi=1;go(PAY.x,PAY.z)}if(moveE(dt,1.6*ang)){E.ls=1;E.lsi=0;E.t=0;G.f.answered=1;X.click({x:1.2,y:1.5,z:4.5});silence(4);say('[the ringing stops. He has picked up]',3);after(3,()=>{if(!S.mute)msg('Unknown number','he always calls back',0,8)})}}
+ else if(E.ls==1){E.sp=0;E.yaw+=angd(E.yaw,-PI/2)*dt*3;if(E.t>DIF().tea*(G.f.dial2?.6:1)){E.ls=2;E.t=0;X.clunk({x:1.2,y:1.5,z:4.5});E.dk=0}}
+ else if(E.ls==2){E.sp=0;E.dk-=dt;if(E.dk<=0){E.dk=.35;X.click({x:1.2,y:1.5,z:4.5})}if(E.t>3){E.ls=3;callback()}}}
+function callback(){G.f.cb=1;for(let i=0;i<5;i++)after(i*2.7,()=>{X.bell({x:WALLP.x,y:1.5,z:WALLP.z},1.2);silence(2)});for(const l of learners)l.look=0;
+ G.why='the tea room phone rang: he called back the number that called him';G.calm=0;E.st='investigate';E.t=0;E.last=[WALLP.x,26.4];go(WALLP.x,26.4)}
+
+/* ---------- the way out: power, or force ---------- */
+function powerOn(){G.f.power=1;G.f.sp2=2.4;G.bright=.35;for(const l of lamps)l.on=1;X.clunk(BOX);X.slam(BOX);X.clunk({x:40.5,y:2,z:21});noise(BOX.x,BOX.z,9,'the main switch',1);
+ G.cdEnd=G.t+DIF().brk;G.cdLabel='The breaker trips in';for(const l of learners)if(l.g.visible)l.look=1;
+ say('Every light in the building comes on. Everyone who was learning has turned to look at you.',5);after(2,()=>{if(!S.mute)msg('Unknown number','run',0,5)});
+ /* he knows what the lights mean: he leaves whatever he is doing and makes for the basement door */
+ if(!['chase'].includes(E.st))after(2,()=>{if(E.st!='chase'){G.guard={x:40.5,z:19.6,yaw:-PI/2,leg:-1};E.home='guard';E.st='guard';E.atG=0;E.sc=null;E.path=null}})}
+function trip(){G.f.power=0;G.cdEnd=0;G.bright=0;G.f.trips=(G.f.trips||0)+1;G.f.sp2=1.4;G.f.cool=G.t+6;lamps.forEach(l=>l.on=l.on0);for(const l of learners)l.look=0;X.clunk(BOX);G.flick=.8;say('The breaker trips. Dark again. The magnet lock clunks shut.',4)}
+function heave(){const d={x:40.5,y:1.2,z:21.2};X.jam(d);X.slam(d);G.shake=.35;noise(40.5,21,DIF().pry,'the basement door frame cracked',1);say('Crack. The whole beis medrash heard that.',2.5)}
+function lv2(dt){ringTick(dt);dir2(dt);
+ if(G.f.power&&G.cdEnd&&G.t>=G.cdEnd){if(doors.find(d=>d.r=='s3').locked)trip();else G.cdEnd=0}}
+
+/* ---------- things that change while you are not looking ---------- */
+function dir2(dt){const r=roomAt(P.x,P.z),l1=learners[1],x6=learners.find(l=>l.extra);
+ /* a seat by the coat room is empty when you come back past it, and full again later */
+ if(G.f.f1&&!G.ev.seat&&l1&&hyp(l1.x-P.x,l1.z-P.z)>9&&!inView(l1.x,1,l1.z,.3)){G.ev.seat=1;l1.g.visible=false;G.seatT=G.t+40}
+ if(G.ev.seat==1&&G.t>G.seatT&&!inView(l1.x,1,l1.z,.3)){G.ev.seat=2;l1.g.visible=true}
+ /* after the bang, someone is sitting at the bench by the electric room who was not there before */
+ if(x6){if(G.f.bang&&!G.ev.six&&r?.id=='c4'&&!inView(x6.x,1,x6.z,.2)){G.ev.six=1;x6.g.visible=true}
+  if(G.ev.six==1&&x6.g.visible&&hyp(x6.x-P.x,x6.z-P.z)<3.6&&inView(x6.x,1.2,x6.z,.85)&&los(P.x,P.z,x6.x,x6.z)&&G.grace<=0){G.ev.six=2;G.flick=.7;X.hisbreath({x:x6.x,y:1.4,z:x6.z},1);after(.55,()=>{x6.g.visible=false})}}}
+/* his spare goes in where the dead fuse was */
+function deadFuse(){G.fm[2].children[0].material=(G.f.sp2||0)>=1.4?M.white:M.hat}
+function restore2(){G.fm.forEach((m,i)=>m.visible=i==2||(G.f.fitP||0)>=[1.4,2.8][i]);deadFuse();G.bright=G.f.power?.35:0;G.silT=0;E.mur=0;E.freeze=0;for(const l of learners){if(!l.extra&&!(G.ev.seat==1&&l==learners[1]))l.g.visible=true;l.q=0;l.hush=0;l.told=0;l.look=G.f.power?1:0}}
+
+/* ---------- level 2 tasks ---------- */
+const pa=(x,y,z)=>({x,y,z});
+TASKS[2]=[
+ {t:'Find out why the basement door is dead',s:()=>'The fuse box is in the electric room, across the beis medrash from the entry. You need your light to see inside it.',
+  w:'The ones learning stop when your light touches them, and he notices the silence. Keep it off near them.',at:()=>pa(BOX.x,BOX.y,BOX.z),ok:()=>G.f.boxRead,
+  enter(r){bimahHome();if(r)return;Object.assign(E,{x:BC[0][0],z:BC[0][1],yaw:PI/2,path:null});G.mkT=6;
+   after(2,()=>msg('Shmuli','u made it down??',0,9,{quiet:1}));after(5.5,()=>msg('Yanky','who is learning down there at 2 in the morning',0,9,{quiet:1}));
+   after(9,()=>{msg('Avi','i can see in from my window. hes walking round the bimah',0,9);G.f.chat=1});after(14,()=>msg('Shmuli','the basement door is electric. no power no door',0,9))}},
+ {t:'Take the fuse from the bimah',s:()=>E.st=='bimah'&&E.bs==1?'He has stopped at a corner to listen. Freeze until he walks on.':'It is on the near side of the bimah. He walks round it, learning out loud. When he stops at a corner, he is listening.',
+  w:'Crouch. While he is learning out loud he hears less.',at:()=>pa(20.4,1.16,15),ok:()=>G.f.f1,enter(r){if(r)bimahHome()}},
+ {t:'Take the fuse from the seforim room',s:()=>'On the desk at the back of the seforim room. It is pitch dark in there: you need your light, and your battery is low.',
+  w:'Close the door behind you before you turn your light on. He can see light through a doorway.',at:()=>pa(12.9,.83,2.6),ok:()=>G.f.f2,enter(r){if(r)bimahHome();else after(3,()=>msg('Avi','he stopped walking. hes just standing at the bimah',0,8))}},
+ {t:()=>G.f.bang?'Get out. He heard the bang':'Put the fuses back',
+  s:()=>G.f.bang?'He is running to the electric room. Get out of sight, and not in the electric room: he will search it.':(G.f.fitP||0)<2.8?'In the electric room. Hold to fit each fuse. You can let go and come back between them.':'Both fuses are in. Throw the main switch.',
+  w:()=>G.f.bang?'The bench by the electric room is a bad place to be now.':'Each fuse clunks into place. Listen between them.',at:()=>G.f.bang?null:pa(BOX.x,BOX.y,BOX.z),ok:()=>G.f.bang&&E.st=='guard'&&E.atG,
+  enter(r){if(r)bimahHome();else after(2,()=>msg('Yanky','hes still at the bimah. go',0,7))}},
+ {t:'Find his coat',s:()=>!G.f.readHooks?'His spare fuses are in his coat, on the rack in the coat room next door. Read the hook list above the coats.':'Which hook is nobody\'s? Check that coat\'s pockets. Every wrong coat rattles.',
+  w:'He is guarding the electric room door. Now and then he walks along to the coat room.',at:()=>G.f.readHooks?null:pa(13.5,2.62,27.9),ok:()=>P.spare,
+  enter(r){if(r){Object.assign(E,{x:4.5,z:19.6,yaw:0,path:null,sc:null});G.guard={x:4.5,z:19.6,yaw:0,leg:1};E.home='guard';E.st='guard';E.atG=1;E.t=0;E.leg=rr(18,26)}}},
+ {t:'Get him away from the basement door',s:()=>!G.f.dialed?'Call the entry payphone from the wall phone in the tea room. When it rings, he goes to answer it.':'It is ringing. Stay out of his way while he walks to it.',
+  w:()=>!G.f.dialed?'He is standing guard at the basement door. He knows what you want.':'While the phone rings, he does not listen for anything else.',at:()=>G.f.dialed?null:pa(WALLP.x,WALLP.y,WALLP.z),ok:()=>G.f.answered,
+  enter(r){G.guard={x:40.5,z:19.6,yaw:-PI/2,leg:-1};E.home='guard';
+   if(r){Object.assign(E,{x:40.5,z:19.6,yaw:-PI/2,path:null,sc:null});E.st='guard';E.atG=1;E.t=0;E.leg=rr(22,30);return}
+   /* he stands a moment, then takes the middle aisle to the basement door: stay in the coat room until he is past */
+   E.st='script';E.t=0;E.path=null;E.sc=[{wait:6,face:PI/2},{go:[8.5,16.5],sp:1.3},{go:[27.5,16.5],sp:1.3}];
+   after(1.5,()=>{if(!S.mute)msg('Unknown number','he touched his pocket. he knows. hes going to the basement door. stay where you are till hes past',0,9)})}},
+ {t:'Open the basement door: your choice',
+  s:()=>G.f.power?'The lights are on. Get to the basement door and unlock it before the breaker trips.':G.f.forced?'Go down.':P.bar?'Force the basement door: hold to heave, three times.':(G.f.sp2||0)>=1.4?'His spare is in. Throw the main switch.':
+   'Power: fit his spare fuse and throw the switch. Every light comes on and you have under a minute. Or force it with the iron bar from the store room: three loud heaves, and the door never shuts again.',
+  w:()=>G.f.power?'He can see you anywhere in the light.':P.bar?'He hears every heave from across the beis medrash.':E.st=='lured'?'He is on the phone in the entry. Not for long.':again()?'He is back at the basement door. You could call the payphone once more.':'He is not on the phone any more.',
+  at:()=>{const d=doors.find(d=>d.r=='s3');if(!d.locked)return pa(d.cx,.8,23.5);if(P.bar||G.f.route=='force')return P.bar?pa(40.5,1.1,21.1):pa(BAR.x,BAR.y,BAR.z);if(G.f.power)return pa(d.cx,1.2,d.cz);if(G.f.route=='power')return pa(BOX.x,BOX.y,BOX.z);return null},
+  ok:()=>G.win,nocp:1,enter(){}}];
+
 /* ==== p6-build.js ==== */
 /* ---------- building a level: floor, ceiling, walls, door frames, then the dressing ---------- */
 function shell(){const q=rm('s3');for(let z=0;z<H;z++)for(let x=0;x<W;x++){if(solid[I(x,z)])continue;const u=x/2,v=z/2,D=doorAt(x,z);
@@ -640,7 +851,7 @@ function leave(){const h=P.hid;if(!h)return;P.hid=null;P.x=h.fx;P.z=h.fz;P.breat
 /* ---------- noise and senses ---------- */
 /* pl=1 means the player made it: it fills the noise meter, and a noisy night makes him hear further */
 function noise(x,z,r,why,pl){if(!G.on||G.grace>0)return;if(pl&&r>3.5){G.nz=Math.min(100,G.nz+(r-3.5)*1.6);G.nzp=[x,z]}
- const k=1+G.nz/100*.6,d=hyp(E.x-x,E.z-z)*(los(E.x,E.z,x,z)?1:1.35);if(d<r*DF()*k)hear(x,z,why,d)}
+ const k=(1+G.nz/100*.6)*(E.st=='bimah'&&E.mur?.6:1),d=hyp(E.x-x,E.z-z)*(los(E.x,E.z,x,z)?1:1.35);if(d<r*DF()*k)hear(x,z,why,d)}
 function hear(x,z,why,d){if(E.st=='wait'||E.st=='chase')return;
  if(E.st=='write'){if(roomAt(x,z)==roomAt(E.x,E.z)||d<5)penHear(why);return}
  if((E.st=='script'||E.st=='lured')&&d>6)return;
@@ -675,6 +886,7 @@ function goHome(){E.chk=null;E.cw=0;E.revisit=null;if(E.sc&&E.sc.length){E.st='s
  if(E.home=='write'){E.st='write';E.seated=0;E.pen=null;sitF(him,0);go(G.desk.x,G.desk.z);return}
  if(E.home=='guard'){E.st='guard';E.atG=0;go(G.guard.x,G.guard.z);return}
  if(E.home=='lured'){E.st='lured';E.ls=0;return}
+ if(E.home=='bimah'){E.st='bimah';E.bk=null;return}
  patrol()}
 /* searching: closest places to where he lost you first; places he saw you use or remembers before that */
 function beginSearch(x,z){E.st='search';E.t=0;const D=DIF(),lastU=G.used[G.used.length-1];
@@ -719,15 +931,16 @@ function ai(dt){E.t+=dt;E.seenT+=dt;const d=dP(),D=DIF();let v=canSee();
  if(P.hid){const lim=P.hid.type=='bed'?2.5:P.hid.type=='inbed'?0:2.2;if(d<lim&&!P.breath&&!['wait','write'].includes(E.st)){P.leak+=dt*DF();if(P.leak>1.3)return caught(P.hid.type,'you breathed while he stood right next to you')}else P.leak=Math.max(0,P.leak-dt*.5)}
  else if(d<.85&&E.st!='wait'&&G.grace<=0&&los(E.x,E.z,P.x,P.z))return caught('hall',G.why&&E.st=='chase'?G.why:'you walked right into him');
  /* he sees the beam of your light down a hall */
- if(['patrol','guard','search','fakeleave'].includes(E.st)&&seesBeam(E.st=='guard'?20:14)){E.gl=(E.gl||0)+dt;if(E.gl>.8){E.gl=0;G.why='he saw your light down the hall';G.calm=0;E.last=[P.x,P.z];E.st='investigate';E.t=0;go(P.x,P.z)}}else E.gl=0;
+ if(['patrol','guard','search','fakeleave','bimah'].includes(E.st)&&seesBeam(E.st=='guard'?20:14)){E.gl=(E.gl||0)+dt;if(E.gl>.8){E.gl=0;G.why='he saw your light down the hall';G.calm=0;E.last=[P.x,P.z];E.st='investigate';E.t=0;go(P.x,P.z)}}else E.gl=0;
  switch(E.st){
  case'wait':break;
  case'round':roundTick(dt);break;
  case'script':runScript(dt,ang);break;
  case'write':{if(!E.seated){if(!E.path)go(G.desk.x,G.desk.z);if(moveE(dt,1.25*ang)){E.seated=1;E.x=G.desk.sx;E.z=G.desk.sz;E.yaw=G.desk.yaw;sitF(him,1,1);X.chair({x:E.x,z:E.z});E.pen={s:'scr',t:rr(4,6),k:0}}}else{E.sp=0;E.yaw+=angd(E.yaw,G.desk.yaw)*dt*3;if(E.pen)penTick(dt)}break}
  case'guard':{const g=G.guard;if(!E.atG){if(!E.path)go(g.x,g.z);if(moveE(dt,1.4*ang)){E.atG=1;E.t=0;E.leg=rr(22,32)}break}E.sp=0;E.yaw+=angd(E.yaw,g.yaw+Math.sin(E.t*.45)*1.1)*dt*2;
-  if(E.t>E.leg){E.sc=[{go:[g.x-rr(5,8),g.z],sp:1.2},{wait:rr(2,4),face:-PI/2},{go:[g.x,g.z],sp:1.2},{fn:()=>{E.atG=1}}];E.st='script';E.home='guard';E.t=0}break}
- case'lured':luredTick(dt,ang);break;
+  if(E.t>E.leg){E.sc=[{go:[g.x+(g.leg||-1)*rr(5,8),g.z],sp:1.2},{wait:rr(2,4),face:-PI/2},{go:[g.x,g.z],sp:1.2},{fn:()=>{E.atG=1}}];E.st='script';E.home='guard';E.t=0}break}
+ case'lured':LV==1?luredTick(dt,ang):phoneTick(dt,ang);break;
+ case'bimah':bimahTick(dt,ang);break;
  case'patrol':{const at=moveE(dt,1.25*ang);if(at&&E.t>1){if(E.lamp){const l=E.lamp;E.lamp=null;if(l.on){l.on=0;X.click({x:l.x,y:2.6,z:l.z});if(!G.ev.lampsay&&hyp(l.x-P.x,l.z-P.z)<12){G.ev.lampsay=1;say('[a light switch clicks. The lamp goes out]',3)}}patrol();break}
    if(E.revisit){const h=E.revisit;E.revisit=null;E.checks=[{h,why:'you had hidden there before, and he came back to check'}];E.lostAt=[h.fx,h.fz];E.st='search';nextCheck();break}
    E.wt=(E.wt||0)+dt;E.yaw+=Math.sin(G.t*.8)*dt*.9;if(E.wt>rr(2,4)){E.wt=0;if(E.near>45){E.near=0;patrol(1)}else if(R()<[0,.16,.26][S.d]&&G.t>90&&!P.hid)lurk();else patrol()}}break}
@@ -758,7 +971,8 @@ function photo(){const o={y:hemi.intensity,p:cam.position.clone(),r:cam.rotation
  const c=$('c'),w=c.width,h=c.height,a=Math.min(w,h*1.3),b=a/1.3;const u=cv(360,277,g=>g.drawImage(c,(w-a)/2,(h-b)/2,a,b,0,0,360,277)).toDataURL('image/jpeg',.75);
  bochur.visible=false;ph.visible=dust.visible=true;ghost.visible=o.gv;him.visible=o.hv;hemi.intensity=o.y;cam.position.copy(o.p);cam.rotation.copy(o.r);return u}
 /* far visible end of the hall the player faces */
-function corridorFar(){const ax=-Math.sin(P.yaw);if(Math.abs(ax)<.7||!((P.z>9&&P.z<12)||(P.z>18&&P.z<21)))return null;for(let d=13;d>6;d--){const x=P.x+Math.sign(ax)*d,z=P.z<12?10.5:19.5;if(x>1.5&&x<44&&los(P.x,P.z,x,z))return[x,z]}return null}
+function corridorFar(){const ax=-Math.sin(P.yaw);if(Math.abs(ax)<.7)return null;let z;if(LV==1){if(!((P.z>9&&P.z<12)||(P.z>18&&P.z<21)))return null;z=P.z<12?10.5:19.5}else{z=[9.5,12.5,16.5,20.5].find(q=>Math.abs(P.z-q)<.8);if(z==null)return null}
+ for(let d=13;d>6;d--){const x=P.x+Math.sign(ax)*d;if(x>1.5&&x<44&&!furn[I(x,z)]&&los(P.x,P.z,x,z))return[x,z]}return null}
 function show(x,z,t){sitF(ghost,0);ghost.visible=true;ghost.position.set(x,0,z);ghost.face=1;ghost.arms.forEach(a=>a.rotation.x=0);ghost.until=G.t+t}
 /* lightning: the windows flash. Twice a night at most, he is standing at the end of the hall in it */
 function lightning(){G.flash=S.r?.35:1;const c=corridorFar();if(c&&(G.ev.lf||0)<2&&G.t>60&&hyp(E.x-c[0],E.z-c[1])>4&&R()<.6&&!P.hid){G.ev.lf=(G.ev.lf||0)+1;show(c[0],c[1],.42)}
@@ -768,27 +982,27 @@ function lightning(){G.flash=S.r?.35:1;const c=corridorFar();if(c&&(G.ev.lf||0)<
 /* ---------- the group chat ---------- */
 const BOYS=['Shmuli','Yanky','Avi','Eli','Mendy'];let lastBoy='';
 const boy=()=>{let b;do b=pick(BOYS);while(b==lastBoy);lastBoy=b;return b};
-function chatTick(dt){if(LV!=1||!G.f.count||G.win||E.st=='wait')return;G.zt=(G.zt||0)-dt;if(G.zt<=0){G.zt=14;G.zold=G.znow;G.znow=locName(E.x,E.z)}
- G.ct=(G.ct??20)-dt;if(G.ct>0)return;G.ct=rr(25,35);const ph=G.cph||(G.ti<=2?'A':'B'),D=DIF(),d=dP();
+function chatTick(dt){if(!(LV==1?G.f.count:G.f.chat)||G.win||E.st=='wait')return;G.zt=(G.zt||0)-dt;if(G.zt<=0){G.zt=14;G.zold=G.znow;G.znow=locName(E.x,E.z)}
+ G.ct=(G.ct??20)-dt;if(G.ct>0)return;G.ct=rr(25,35);const ph=G.cph||(G.ti<=(LV==1?2:1)?'A':'B'),D=DIF(),d=dP();
  if(E.st=='chase'){msg(boy(),'WHO IS RUNNING',0,5);return}
- if(ph=='A'){msg(boy(),pick(['hes ','saw him ','careful hes '])+locName(E.x,E.z),0,7);return}
+ if(ph=='A'){msg(boy(),pick(LV==1?['hes ','saw him ','careful hes ']:['from my window: hes ','hes ','i can see him. hes '])+locName(E.x,E.z),0,7);return}
  if(ph=='B'){/* late, and sometimes wrong: you can still learn from them, carefully */G.lies=G.lies||0;if(G.lies<D.lies&&R()<.5){G.lies++;const p=pick(pts.filter(p=>hyp(p[0]-E.x,p[1]-E.z)>14));msg(boy(),'hes '+locName(p[0],p[1]),0,7);G.lieT=G.t;return}
   msg(boy(),(R()<.5?'hes ':'he was ')+(D.lies?G.zold||G.znow:G.znow),0,7);return}
  /* C: the number you don't have */G.cn=(G.cn||0)+1;if(G.cn%2==0){msg(boy(),G.cn==2?'who is that number??':pick(['hes ','he was '])+(G.zold||G.znow),0,7);return}
  const r=roomAt(P.x,P.z),h=P.hid;let t;
- if(h)t=h.type=='closet'?'it smells like old coats in there doesnt it':h.type=='bed'?'you can see under the door from there. so can he':'he knows that bed';
- else if(G.light)t='turn your light off. he can see it from the stairs';else if(P.crouch)t='why are you crawling';else if(r)t='why are you in '+(r.n.length>2?'the '+r.n.toLowerCase().replace('his ',''):'room '+r.n);else t=d<10?'dont turn around':'you walk like him now';
+ if(h)t=h.type=='closet'?'it smells like old coats in there doesnt it':h.table?'its dusty under that table isnt it':h.type=='bed'?'you can see under the door from there. so can he':'he knows that bed';
+ else if(G.light)t=LV==1?'turn your light off. he can see it from the stairs':'turn your light off. they stop when it touches them';else if(P.crouch)t='why are you crawling';else if(r)t='why are you in '+(r.n.length>2?rn(r.n):'room '+r.n);else t=d<10?'dont turn around':'you walk like him now';
  msg('Unknown number',t,0,7)}
 
 /* ---------- pressure: never more than about thirty quiet seconds ---------- */
 function pressure(dt){const d=dP(),v=los(E.x,E.z,P.x,P.z);
- if(G.cdEnd||['chase','investigate','search','lurk','fakeleave','lured'].includes(E.st)||(d<9&&v)||d<6||(E.st=='round'&&d<13)||(E.st=='write'&&roomAt(P.x,P.z)?.id=='c5'))G.calm=0;else G.calm+=dt;
+ if(G.cdEnd||['chase','investigate','search','lurk','fakeleave','lured'].includes(E.st)||(d<9&&v)||d<6||(E.st=='round'&&d<13)||(E.st=='bimah'&&d<11)||(E.st=='write'&&roomAt(P.x,P.z)?.id=='c5'))G.calm=0;else G.calm+=dt;
  if(G.calm<[30,26,22][S.d]||G.dead||G.busy)return;G.calm=0;
  /* he comes your way. The boys warn you first, if you let them. From his desk he only steps out to look down the hall */
- if(!['patrol','write','guard'].includes(E.st))return;let b=null;
+ if(!['patrol','write','guard','bimah'].includes(E.st))return;let b=null;
  if(E.st=='write')b=[37.5,11.2];else{let bs=1e9;for(const p of pts){const q=hyp(p[0]-P.x,p[1]-P.z);if(q<4||q>10)continue;const s=Math.abs(q-7)+rr(0,3);if(s<bs)bs=s,b=p}}if(!b)return;
- const home=E.st;if(E.st=='write'){sitF(him,0);E.seated=0;E.pen=null;X.chair({x:E.x,z:E.z})}
- if(G.cph!='C'&&!S.mute)msg(boy(),home=='write'?'his chair just moved':pick(['hes coming ur way','he just walked past my door. going ur way','he turned around. towards u']),0,6);
+ const home=E.st;if(E.st=='bimah'){E.mur=0;E.bk=null}if(E.st=='write'){sitF(him,0);E.seated=0;E.pen=null;X.chair({x:E.x,z:E.z})}
+ if(G.cph!='C'&&!S.mute)msg(boy(),home=='write'?'his chair just moved':home=='bimah'?'he left the bimah. hes coming ur way':pick(['hes coming ur way','he just walked past my door. going ur way','he turned around. towards u']),0,6);
  E.home=home;E.sc=[{go:[b[0],b[1]],sp:1.3},{wait:rr(3,6),face:Math.atan2(P.x-b[0],P.z-b[1])},{fn:()=>{E.sc=null;goHome()}}];E.st='script';E.t=0}
 
 /* ---------- room changes and scares ---------- */
@@ -796,7 +1010,7 @@ function director(dt){const d=dP();G.tens=cl(G.tens+(d<7?.06:-.025)*dt,0,1);
  if(ghost.visible&&ghost.until&&G.t>ghost.until){ghost.visible=false;ghost.until=0;ghost.face=0}
  if(ghost.visible&&ghost.face)ghost.rotation.y=Math.atan2(P.x-ghost.position.x,P.z-ghost.position.z);
  G.nlt-=dt;if(G.nlt<=0){G.nlt=rr(30,55);lightning()}
- if(LV!=1)return;const r=roomAt(P.x,P.z);
+ const r=roomAt(P.x,P.z);if(LV==1){
  /* the empty bed in Dovi's room is not empty when you come back */
  const o=G.occ;if(o&&o.armed&&o.bed){const b=o.bed,see=inView(b.bx,.8,b.bz,.5)&&los(P.x,P.z,b.bx,b.bz);
   if(o.st==null&&!see&&r!=G.pz.B&&hyp(P.x-b.bx,P.z-b.bz)>6){o.st=1;if(!o.g){const g=new T.Group(),q=new T.Mesh(lump(.8,.28,1.4,7),M.b2);q.position.y=.72;q.castShadow=true;const hh=new T.Mesh(ss,M.hair);hh.scale.set(.1,.11,.12);hh.position.set(0,.8,-b.dir*.7);g.add(q,hh);g.position.set(b.bx,0,b.bz);WR.add(g);o.g=g}o.g.visible=true}
@@ -806,18 +1020,20 @@ function director(dt){const d=dP();G.tens=cl(G.tens+(d<7?.06:-.025)*dt,0,1);
  if(G.f.extraHatArm&&G.extraHat&&!G.ev.hat&&r?.id=='c4'&&!inView(G.extraHat.position.x,1.9,G.extraHat.position.z,.3)){G.ev.hat=1;G.extraHat.visible=true;after(4,()=>{if(roomAt(P.x,P.z)?.id=='c4'&&!S.mute)msg('Unknown number','count the hats',0,6)})}
  /* a door you passed is open behind you */
  if(!G.ev.dopen&&G.t>150&&!r&&!P.hid){const D=doors.find(q=>!q.open&&!q.locked&&!q.fire&&rm(q.r)&&rm(q.r).beds&&hyp(q.cx-P.x,q.cz-P.z)>6&&hyp(q.cx-P.x,q.cz-P.z)<12&&!inView(q.cx,1,q.cz,.2)&&hyp(q.cx-E.x,q.cz-E.z)>8);if(D&&R()<dt*.05){G.ev.dopen=1;D.open=1;D.ang=1.52}}
+ }
  if(G.coat||G.grace>0||E.st=='chase'||P.hid||G.busy)return;
  /* in the coat room, one of the coats is facing you */
- if(r?.id=='c4'&&!G.ev.coat&&G.t>40){const c=coats.filter(c=>hyp(c.x-P.x,c.z-P.z)<3.4&&inView(c.x,1.6,c.z,.75))[0];if(c){G.ev.coat=1;sitF(ghost,0);c.g.visible=false;ghost.visible=true;ghost.until=0;ghost.face=0;ghost.position.set(c.x,-.13,c.z);ghost.rotation.y=c.y0;ghost.head.rotation.y=0;G.coat={c,t:0,y0:c.y0}}return}
+ if(LV==1&&r?.id=='c4'&&!G.ev.coat&&G.t>40){const c=coats.filter(c=>hyp(c.x-P.x,c.z-P.z)<3.4&&inView(c.x,1.6,c.z,.75))[0];if(c){G.ev.coat=1;sitF(ghost,0);c.g.visible=false;ghost.visible=true;ghost.until=0;ghost.face=0;ghost.position.set(c.x,-.13,c.z);ghost.rotation.y=c.y0;ghost.head.rotation.y=0;G.coat={c,t:0,y0:c.y0}}return}
  G.ne=(G.ne??40)-dt;if(G.ne>0)return;G.ne=rr(26,44);
  /* the photo, once the number is in the chat */
  if(G.cph=='C'&&!G.ev.photo&&!roomAt(P.x,P.z)&&d>7&&!S.mute){G.ev.photo=1;const u=photo();msg('Unknown number','',u,9,{quiet:1});after(3.5,()=>{const a=P.yaw+PI;for(let q=7;q>3;q--){const x=P.x-Math.sin(a)*q,z=P.z-Math.cos(a)*q;if(inb(x,z)&&!solid[I(x,z)]&&!furn[I(x,z)]&&los(P.x,P.z,x,z)&&!ghost.visible){show(x,z,9);G.turn=1;break}}X.hisbreath({x:P.x+Math.sin(P.yaw),y:1.7,z:P.z+Math.cos(P.yaw)},.8)});return}
  /* the lamps go out one by one toward you, then his steps, then nothing */
  if(!r&&!G.ev.lamps&&G.t>170&&d>10){const L=lamps.filter(l=>l.on&&!l.desk&&Math.abs(l.z-P.z)<2&&los(P.x,P.z,l.x,l.z)).sort((a,b)=>hyp(b.x-P.x,b.z-P.z)-hyp(a.x-P.x,a.z-P.z));if(L.length>=2){G.ev.lamps=1;hush(8);L.forEach((l,i)=>after(.3+i*.85,()=>{l.on=0;X.clunk({x:l.x,y:2.8,z:l.z})}));const e=.3+L.length*.85,a=Math.atan2(L[0].x-P.x,L[0].z-P.z);for(let i=0;i<4;i++)after(e+1+i*.55,()=>X.his({x:P.x+Math.sin(a)*(6-i*1.1),y:.1,z:P.z+Math.cos(a)*(6-i*1.1)},.7));after(e+25,()=>L.forEach(l=>{if(!l.off)l.on=l.on0}));return}}
  /* sounds: never the same one twice in a row, and none of them is him unless it is */
- const deck=['rise','knock','whisper','step','pen'].filter(k=>k!=G.lastFk&&(G.fk?.[k]||0)<2);if(!deck.length)return;const fk=pick(deck);G.lastFk=fk;G.fk=G.fk||{};G.fk[fk]=(G.fk[fk]||0)+1;
+ const deck=['rise','knock','whisper','step',LV==1?'pen':'page'].filter(k=>k!=G.lastFk&&(G.fk?.[k]||0)<2);if(!deck.length)return;const fk=pick(deck);G.lastFk=fk;G.fk=G.fk||{};G.fk[fk]=(G.fk[fk]||0)+1;
  if(fk=='rise')X.rise(3);else if(fk=='knock'){const D=doors.filter(D=>!D.open&&rm(D.r)&&hyp(D.cx-P.x,D.cz-P.z)<7)[0];if(D)X.knock({x:D.cx,y:1.3,z:D.cz},2)}
  else if(fk=='whisper')X.whisper({x:P.x+Math.sin(P.yaw)*.6,y:1.6,z:P.z+Math.cos(P.yaw)*.6});
+ else if(fk=='page')X.paper({x:P.x-Math.sin(P.yaw)*2.5,y:1,z:P.z-Math.cos(P.yaw)*2.5});
  else if(fk=='pen')X.pen({x:P.x-Math.sin(P.yaw)*3,y:1,z:P.z-Math.cos(P.yaw)*3},6);
  else for(let i=0;i<4;i++)after(i*.5,()=>X.his({x:P.x+Math.sin(P.yaw)*(4-i*.8),y:.1,z:P.z+Math.cos(P.yaw)*(4-i*.8)},.6))}
 /* the coat turns its head toward you. If you keep looking, the light goes, and it is only a coat */
@@ -846,18 +1062,19 @@ function capStep(dt){const c=G.cap;c.k+=dt;const k=c.k,face=()=>{P.yaw=c.y0+angd
  if(k>(c.kind=='count'?2.6:1.8)&&!c.done){c.done=1;$('blk').style.opacity=1;X.slam(null);G.ds=1;sl.intensity=0;const kind=c.kind,h=c.h;after(.9,()=>{G.cap=null;him.visible=false;him.b.rotation.x=0;him.position.y=0;sheet(kind,h)})}}
 /* what changes after each capture */
 function consequence(kind,h){const s=G.strikes;
- if(s==1){if(h&&(h.type=='closet'||h.type=='bed')){h.off=1;G.cons.push({h});return h.type=='closet'?'The closet you were in has been nailed shut.':'Something heavy has been shoved under the bed you used.'}
-  const c=doors.filter(d=>!d.locked&&!d.fire&&['n4','n6','s6','c1'].includes(d.r)&&!(d.r=='c1'&&G.ti<=3));const d=pick(c);if(d){lockDoor(d);G.cons.push({d});return 'He locked '+(rm(d.r).n.length>2?'the '+rm(d.r).n.toLowerCase():'room '+rm(d.r).n)+'. One less place to go.'}return ''}
+ if(s==1){if(h&&(h.type=='closet'||h.type=='bed')){h.off=1;G.cons.push({h});return h.type=='closet'?'The closet you were in has been nailed shut.':h.table?'A bench has been jammed under the table you used.':'Something heavy has been shoved under the bed you used.'}
+  const c=doors.filter(d=>!d.locked&&!d.fire&&(LV==1?['n4','n6','s6','c1']:['a3','b4']).includes(d.r)&&!(d.r=='c1'&&G.ti<=3));const d=pick(c);if(d){lockDoor(d);G.cons.push({d});return 'He locked '+(rm(d.r).n.length>2?'the '+rm(d.r).n.toLowerCase():'room '+rm(d.r).n)+'. One less place to go.'}return ''}
+ if(s==2&&LV==2){const l=pick(learners.filter(l=>l.g.visible&&!l.extra&&!l.awake));if(l){l.awake=1;G.cons.push({l});return 'One of the learners is watching the aisle now. Walk past him standing up and he calls out.'}return ''}
  if(s==2){const q=pick(sleepers.filter(q=>!q.awake&&!(G.pz&&G.pz.bed&&q==G.pz.bed.sl)));if(q){q.awake=1;G.cons.push({q});const r=roomAt(q.x,q.z);return 'The boy in '+(r?'room '+r.n:'the next room')+' is awake now. If you go near him, he will talk.'}return ''}
  return ''}
-function sheet(kind,h){const s=++G.strikes,b=$('sheet'),third=s>=3,n=['Levi, A.','Katz, D.','Brandt, Y.'];G.on=0;if(document.pointerLockElement)document.exitPointerLock();
- const ch=third?'':consequence(kind,h);const where=G.cp?(G.cp.mid?'from the moment the lock jammed':'from the start of task '+(G.cp.ti+1)):'';
- b.innerHTML=`<h2>Night attendance</h2><ol>${n.map(x=>`<li><span>${x}</span><span>in bed</span></li>`).join('')}${[...Array(Math.min(s,3))].map((_,i)=>`<li class="x"><span>You</span><span>${['out of bed','out again','still out'][i]}</span></li>`).join('')}</ol><p class="why"><b>Why: </b><span id="whyt"></span></p><p id="cons"></p><p class="cpl"></p><button id="cont">${third?'Try again':'Wake up'}</button>`;
+function sheet(kind,h){const s=++G.strikes,b=$('sheet'),third=s>=3,n=LV==1?['Levi, A.','Katz, D.','Brandt, Y.']:['Halpern, Z.','Stern, M.','Adler, B.'],st=LV==1?['in bed','out of bed','out again','still out']:['learning','wandering','wandering again','still wandering'];G.on=0;if(document.pointerLockElement)document.exitPointerLock();
+ const ch=third?'':consequence(kind,h);const where=G.cp?(G.cp.mid?(LV==1?'from the moment the lock jammed':'from the moment the fuse box banged'):'from the start of task '+(G.cp.ti+1)):'';
+ b.innerHTML=`<h2>${LV==1?'Night attendance':'Beis medrash, after midnight'}</h2><ol>${n.map(x=>`<li><span>${x}</span><span>${st[0]}</span></li>`).join('')}${[...Array(Math.min(s,3))].map((_,i)=>`<li class="x"><span>You</span><span>${st[i+1]}</span></li>`).join('')}</ol><p class="why"><b>Why: </b><span id="whyt"></span></p><p id="cons"></p><p class="cpl"></p><button id="cont">${third?'Try again':'Wake up'}</button>`;
  $('whyt').textContent=G.why+'.';$('cons').textContent=third?'Three times tonight. He writes your name in red. Nothing else changes: you go back '+where+'.':ch;b.querySelector('.cpl').textContent=third?'':'You go back '+where+'.';
  $('caught').classList.remove('hide');$('hud').classList.add('hide');$('cont').onclick=()=>{$('caught').classList.add('hide');if(third)G.strikes=0;restore();lock()}}
 
 /* ---------- checkpoints: being caught never costs more than a few minutes ---------- */
-function checkpoint(mid){G.cp={ti:G.ti,mid:mid||null,f:JSON.parse(JSON.stringify(G.f)),P:{key:P.key,shoes:P.shoes,loud:P.loud,pillow:P.pillow,bat:P.bat,cups:P.cups},doors:doors.map(d=>[d.open,d.locked,d.need]),lamps:lamps.map(l=>l.on),cph:G.cph||null,t:G.t}}
+function checkpoint(mid){G.cp={ti:G.ti,mid:mid||null,f:JSON.parse(JSON.stringify(G.f)),P:{key:P.key,shoes:P.shoes,loud:P.loud,pillow:P.pillow,bat:P.bat,cups:P.cups,spare:P.spare,bar:P.bar},doors:doors.map(d=>[d.open,d.locked,d.need]),lamps:lamps.map(l=>l.on),cph:G.cph||null,t:G.t}}
 function placeAway(){/* put him well away from you and from where you are headed */const k=TASKS[LV][G.ti],a=k&&k.at&&k.at(),s0=near(P.x,P.z),n=a&&near(a.x,a.z),pp=(n&&s0&&path(s0[0],s0[1],n[0],n[1]))||[s0||[P.x,P.z]];let b=null,bs=-1;
  for(const p of pts){const r0=roomAt(p[0],p[1]),dr=r0&&doors.find(d=>d.r==r0.id);if(dr&&dr.locked)continue;let m=hyp(p[0]-P.x,p[1]-P.z);for(const c of pp)m=Math.min(m,hyp(p[0]-c[0],p[1]-c[1]));if(m+R()*2>bs)bs=m+R()*2,b=p}if(b){E.x=b[0];E.z=b[1]}}
 function restore(){const c=G.cp;hideNote();G.seq.length=0;$('msgs').innerHTML='';$('slats').classList.add('hide');G.ti=c.ti;G.f=JSON.parse(JSON.stringify(c.f));
@@ -867,7 +1084,8 @@ function restore(){const c=G.cp;hideNote();G.seq.length=0;$('msgs').innerHTML=''
  Object.assign(E,{path:null,see:0,seenT:99,saw:null,chk:null,checks:[],ck:0,ckk:0,near:0,dw:0,sc:null,pen:null,seated:0,rl:null,ro:null,home:'patrol',cw:0,revisit:null,lamp:null,atG:0,ls:0,lsi:0,fs:0,atL:0,st:'patrol',t:0,sp:0,yaw:0});sitF(him,0);him.visible=true;him.b.rotation.x=0;him.position.y=0;
  const sp=c.mid?c.mid.spawn:SPAWN[LV][G.ti];Object.assign(P,{x:sp[0],z:sp[1],yaw:sp[2]});placeAway();
  if(c.mid)c.mid.enter();else{const k=TASKS[LV][G.ti];if(k.enter)k.enter(1);if(E.st=='patrol'&&!E.path)patrol(1)}
- for(const q of G.cons){if(q.h)q.h.off=1;if(q.d&&!q.d.locked)lockDoor(q.d);if(q.q)q.q.awake=1}
+ for(const q of G.cons){if(q.h)q.h.off=1;if(q.d&&!q.d.locked)lockDoor(q.d);if(q.q)q.q.awake=1;if(q.l)q.l.awake=1}
+ if(LV==2)restore2();
  /* back to the moment the lock jammed: you start hidden in the nearest closet, so you can listen to where he goes */
  if(c.mid&&c.mid.hideIn){const h=hides.filter(q=>q.type=='closet'&&!q.off).sort((a,b)=>hyp(a.fx-P.x,a.fz-P.z)-hyp(b.fx-P.x,b.fz-P.z))[0];if(h&&hyp(h.fx-P.x,h.fz-P.z)<8){G.grace=1;hide(h);h.n--;G.uses.closet--;G.used.pop();E.saw=null;P.x=h.x;P.z=h.z}}
  ghost.visible=false;G.coat=null;Object.assign(G,{on:1,dead:0,busy:0,cap:null,grace:6,calm:0,ne:30,buzz:0,tb:1,nz:Math.min(G.nz,30)});objK='';
@@ -877,9 +1095,9 @@ function restore(){const c=G.cp;hideNote();G.seq.length=0;$('msgs').innerHTML=''
 /* ---------- starting and winning ---------- */
 function begin(n){$('caught').classList.add('hide');$('menu').classList.add('hide');$('load').classList.remove('hide');setTimeout(()=>{if(n!=LV||!rooms.length)build(n);start();$('load').classList.add('hide')},60)}
 function start(){clearItems();hideNote();
- Object.assign(P,{x:2.5,z:5,yaw:PI+.5,pitch:0,h:1.62,hid:null,crouch:0,sta:1,air:1,breath:0,leak:0,bat:80,shoes:0,loud:0,key:0,cups:0,pages:[],run:0,pillow:0,vx:0,vz:0});
+ Object.assign(P,{x:2.5,z:5,yaw:PI+.5,pitch:0,h:1.62,hid:null,crouch:0,sta:1,air:1,breath:0,leak:0,bat:80,shoes:0,loud:0,key:0,cups:0,pages:[],run:0,pillow:0,spare:0,bar:0,vx:0,vz:0});
  Object.assign(E,{x:30.5,z:10.5,yaw:-PI/2,st:'wait',path:null,see:0,seenT:99,near:0,t:0,dw:0,saw:null,chk:null,checks:[],ck:0,sc:null,pen:null,seated:0,rl:null,home:'patrol',cw:0});sitF(him,0);
- Object.assign(G,{on:1,paused:0,t:0,light:1,strikes:0,tens:0,busy:0,dead:0,seq:[],uses:{bed:0,closet:0,inbed:0},ev:{},win:0,grace:0,cap:null,buzz:0,nbuzz:rr(150,210),nlt:20,ne:50,turn:0,f:{},nz:0,calm:0,chat:[],missed:0,why:'',cp:null,ti:0,used:[],cons:[],cph:null,occ:null,cdEnd:0,urnT:0,lies:0,ct:20,cn:0,zt:0,coat:null,notes:{},mkT:0,lastFk:'',fk:{},lk:0,teaK:1,offs:0,lastRevisit:0,lastFake:0,tb:0,bh:0,mk:null});
+ Object.assign(G,{on:1,paused:0,t:0,light:1,strikes:0,tens:0,busy:0,dead:0,seq:[],uses:{bed:0,closet:0,inbed:0},ev:{},win:0,grace:0,cap:null,buzz:0,nbuzz:rr(150,210),nlt:20,ne:50,turn:0,f:{},nz:0,calm:0,chat:[],missed:0,why:'',cp:null,ti:0,used:[],cons:[],cph:null,occ:null,cdEnd:0,urnT:0,lies:0,ct:20,cn:0,zt:0,coat:null,notes:{},mkT:0,lastFk:'',fk:{},lk:0,teaK:1,offs:0,lastRevisit:0,lastFake:0,tb:0,bh:0,mk:null,bright:0,silT:0,woke:0});
  for(const h of hides){h.n=0;h.off=0}for(const q of sleepers){q.w=0;q.awake=0;q.up=0}doors.forEach(d=>{d.open=0;d.ang=0;d.locked=d.lock0;d.need=d.lock0?d.need0:undefined;d.byE=0});
  coats.forEach(c=>c.g.visible=true);lamps.forEach(l=>l.on=l.on0);if(G.extraHat)G.extraHat.visible=false;if(G.urnLed)G.urnLed.visible=false;urnSound(0);
  $('msgs').innerHTML='';ghost.visible=false;him.visible=true;objK='';$('ban').classList.remove('show');for(const i of['ot','os','on','ow'])$(i).textContent='';
@@ -888,7 +1106,7 @@ function start(){clearItems();hideNote();
 function win(){G.win=1;G.busy=1;G.dead=1;E.st='wait';him.visible=true;sitF(him,0);G.wx=doors.find(d=>d.r=='s3').cx;G.cdEnd=0;say('');
  msg('Shmuli',LV==1?'why r u back in bed':'im in the beis medrash. who r u',0,20,{force:1,quiet:1});after(2.6,()=>msg('Shmuli',LV==1?'u just walked in and lay down':'ur sitting right next to me',0,20,{force:1,quiet:1}));after(5.4,()=>{G.ds=.6;X.keys({x:G.wx,y:-1,z:26},3)});
  after(6.6,()=>{X.clunk(null);G.on=0;$('blk').style.opacity=1;if(document.pointerLockElement)document.exitPointerLock();const m=G.t/60|0,s=String(G.t%60|0).padStart(2,'0'),nx=MAP[LV+1];
-  $('sheet').innerHTML=`<h2>${LV==1?'You made it to the stairs':'You made it to the basement'}</h2><ol><li><span>Time</span><span>${m}:${s}</span></li><li><span>Torn pages</span><span>${P.pages.length} of ${LV==1?4:3}</span></li><li><span>Boys you woke</span><span>${G.woke||0}</span></li></ol><p>${LV==1?'Below you is the beis medrash. Someone is learning in there, in the dark.':'Below you is the kitchen. Something is moving the pots.'}</p><button id="cont">${nx?'Go to Level 2':'Back to the menu'}</button>`;
+  $('sheet').innerHTML=`<h2>${LV==1?'You made it to the stairs':'You made it to the basement'}</h2><ol><li><span>Time</span><span>${m}:${s}</span></li><li><span>Torn pages</span><span>${P.pages.length} of ${LV==1?4:3}</span></li><li><span>${LV==1?'Boys you woke':'Learners you stopped'}</span><span>${G.woke||0}</span></li>${LV==2?`<li><span>Basement door</span><span>${G.f.forced?'forced':'opened with the power on'}</span></li>`:''}</ol><p>${LV==1?'Below you is the beis medrash. Someone is learning in there, in the dark.':G.f.forced?'The door will not shut behind you. Below you is the kitchen. Something is moving the pots. It stops.':'Below you is the kitchen. Something is moving the pots.'}</p><button id="cont">${nx?'Go to Level 2':'Back to the menu'}</button>`;
   $('hud').classList.add('hide');$('caught').classList.remove('hide');$('cont').onclick=()=>{if(nx){begin(LV+1);lock()}else{$('caught').classList.add('hide');$('menu').classList.remove('hide')}}})}
 
 /* ==== p10-io.js ==== */
@@ -954,7 +1172,7 @@ function player(dt){let ix=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+
 function wake(q){q.w=14;q.up=1;G.woke=(G.woke||0)+1;X.mutter({x:q.x,y:.8,z:q.z});G.nz=Math.min(100,G.nz+12);noise(q.x,q.z,9,'a boy you woke said something',1);say(q.awake?pick(['“Who is that? I can see you.”','“I’m telling him.”']):pick(['“Mmm. Turn it off.”','“Who’s up?”','“…not my bed check…”']),2.5)}
 function findCand(){cand=null;if(G.note){$('hint').textContent='';return}if(P.hid){$('hint').textContent=touch?'Use to climb out':'E to climb out';return}let b=9;const px=cam.position.x,py=cam.position.y,pz=cam.position.z,cp=Math.cos(P.pitch),fx=-Math.sin(P.yaw)*cp,fy=Math.sin(P.pitch),fz=-Math.cos(P.yaw)*cp;
  for(const o of inter){if(!avail(o))continue;const k=o.d?.3:.75,dx=o.x-px,dy=(o.y-py)*k,dz=o.z-pz,h=hyp(dx,dz);if(h>o.r+(o.id?.35:0))continue;/* height counts less than side to side (forgiving), measured the same way for the view and the thing */const gy=fy*k,l=(hyp(h,dy)||1)*(hyp(fx,gy,fz)||1),a=(dx*fx+dy*gy+dz*fz)/l;if(a<(o.id?.45:.62)&&h>.6)continue;const s=h*.3+(1-a)*8-(o.h||o.d?0:o.id?.7:.2);if(s<b&&(o.d||o.h||o.id&&h<1.3||los(px,pz,o.x,o.z)))b=s,cand=o}
- $('hint').textContent=cand?(touch||cand.can&&!cand.can()?'':val(cand.hold)?'Hold E  ':'E  ')+cand.label():''}
+ const lb=cand?cand.label():'';/* "Hold E to read", not "Hold E  Hold to read" */$('hint').textContent=!cand?'':touch||cand.can&&!cand.can()?lb:val(cand.hold)?(/^Hold /.test(lb)?'Hold E '+lb.slice(5):'Hold E  '+lb):'E  '+lb}
 
 /* ---------- animate ---------- */
 function anim(f,sp,dt,st){if(f.seated){f.b.rotation.x=lerp(f.b.rotation.x,f.write?.22:.05,dt*3);f.b.position.y=0;f.arms.forEach((q,i)=>{const w=f.write&&E.pen&&E.pen.s=='scr'?Math.sin(G.t*9+i)*.04:0;q.rotation.x=lerp(q.rotation.x,f.write?-1.05+w:-.2,dt*5);q.l.rotation.x=lerp(q.l.rotation.x,f.write?-.7:-.1,dt*5)});return}
@@ -984,10 +1202,10 @@ function camera(dt){G.shake=Math.max(0,G.shake-dt*1.8);G.ds=Math.max(0,G.ds-dt*1
 function drawPhone(){const g=phC.getContext('2d');g.fillStyle=G.light?'#101b18':'#060807';g.fillRect(0,0,128,256);g.fillStyle='#dfe8df';g.textAlign='center';g.font=`600 34px ${SANS}`;g.fillText(clock(),64,80);g.font=`18px ${SANS}`;g.fillStyle=P.bat<20?'#e0584d':'#9fb3a6';g.fillText(Math.ceil(P.bat)+'%',64,112);
  if(S.mute&&G.missed){g.fillStyle='#e0b04d';g.fillText(G.missed+' unread',64,160)}g.fillStyle='#9fb3a6';g.fillText(G.light?'light on':'light off',64,220);phT.needsUpdate=true}
 let hudT=0;function hud(dt){if(subT>0){subT-=dt;if(subT<=0)$('sub').textContent=''}hudT-=dt;$('air').style.opacity=P.hid?1:0;$('air').firstChild.style.width=P.air*100+'%';$('sta').style.opacity=P.sta<.98?1:0;$('sta').firstChild.style.width=P.sta*100+'%';if(hudT>0)return;hudT=.15;findCand();tasks();
- for(const o of items)if(o.gl){const a=avail(o),d=hyp(o.x-P.x,o.z-P.z);o.gl.visible=a&&d<(o.id?14:5);o.gl.material.opacity=(o.id?.5:.2)*(.65+.35*Math.sin(G.t*3.2))*cl(d/1.2,.35,1)}syncItems();
+ for(const o of items)if(o.gl){const a=avail(o),d=hyp(o.x-P.x,o.z-P.z);o.gl.visible=a&&(o.glint?G.light&&G.on&&!P.hid&&d<9&&inView(o.x,o.y,o.z,.93)&&los(P.x,P.z,o.x,o.z):d<(o.id?14:5));o.gl.material.opacity=(o.id?.5:.2)*(.65+.35*Math.sin(G.t*3.2))*cl(d/1.2,.35,1)}syncItems();
  $('clk').textContent=clock();$('ht').firstChild.style.width=G.nz+'%';$('ht').classList.toggle('hot',G.nz>60);$('bat').firstChild.style.width=P.bat+'%';$('bat').firstChild.style.background=P.bat<20?'#e0584d':'';$('cup').textContent=P.cups?P.cups+(P.cups>1?' cups':' cup'):'';$('slats').classList.toggle('hide',!(P.hid&&P.hid.type=='closet'&&!(G.cap&&G.cap.st)));
  if(touch){$('bB').classList.toggle('hide',!P.hid||P.hid.type=='inbed');$('bG').classList.toggle('hide',!P.cups||!!P.hid);$('bC').classList.toggle('on',!!P.crouch);$('bF').classList.toggle('on',!!G.light);$('bB').classList.toggle('on',!!P.breath);
-  $('bE').textContent=G.note?'Close':P.hid?'Get out':cand?(val(cand.hold)?'Hold':cand.d?'Door':cand.h?(cand.h.type=='inbed'?'Bed':'Hide'):cand.id=='list'||cand.id=='note'?'Read':'Use'):'';$('bE').classList.toggle('on',!!cand&&!P.hid);$('bE').style.opacity=cand||P.hid||G.note?1:.35}drawPhone()}
+  $('bE').textContent=G.note?'Close':P.hid?'Get out':cand?(val(cand.hold)?'Hold':cand.d?'Door':cand.h?(cand.h.type=='inbed'?'Bed':'Hide'):cand.id=='list'||cand.id=='note'||cand.read?'Read':'Use'):'';$('bE').classList.toggle('on',!!cand&&!P.hid);$('bE').style.opacity=cand||P.hid||G.note?1:.35}drawPhone()}
 /* the phone rings now and then. Silence it fast */
 function phone(dt){if(G.busy||E.st=='round'||E.st=='write'||G.note)return;if(G.buzz>0){G.buzz-=dt;G.bt-=dt;if(G.bt<=0){G.bt=.9;X.buzz()}if(G.buzz<=0){$('bQ').classList.add('hide');X.ring();noise(P.x,P.z,17,'your phone rang',1);say('It rang.',2);if(P.hid)P.leak+=.5}}else if((G.nbuzz-=dt)<=0){G.nbuzz=rr(170,240);G.buzz=2.6;G.bt=0;$('bQ').classList.remove('hide');$('bQ').textContent=touch?'Silence phone':'Q  Silence phone'}}
 function step(dt){G.t+=dt;G.grace-=dt;for(let i=0;i<G.seq.length;i++)if(G.seq[i].t<=G.t){const f=G.seq[i].f;G.seq.splice(i--,1);f()}if(!G.on)return;
@@ -1007,7 +1225,7 @@ function frame(now){requestAnimationFrame(frame);if(G.dev)return;const raw=now-l
  if(G.on)step(dt);else if(G.cap||G.win){G.t+=dt;for(let i=0;i<G.seq.length;i++)if(G.seq[i].t<=G.t){const f=G.seq[i].f;G.seq.splice(i--,1);f()}}else if(!G.dead){G.t+=dt;menuCam(now/1000)}else return;
  lights(dt);post(dt);draw();ema=ema*.96+Math.min(raw,120)*.04;if(++fc>90){fc=0;if(ema>29&&pr>.6){pr=Math.max(.6,pr*.85);size()}}}
 function post(dt){PU.t.value=G.t%100;PU.ca.value=G.on?cl(1-dP()/8,0,1)*(E.st=='wait'||E.st=='write'?0:.5)+G.ds*.6:0;PU.ds.value=S.r?G.ds*.35:G.ds;PU.br.value=.75+S.b*.45;PU.vg.value=1+P.fear*.35}
-window.ETM={scene,WR,build,begin,start,TASKS,items,inter,get LV(){return LV},X,coats,lamps,G,P,E,S,K,step,lights,post,draw,camera,world,hud,ghost,him,caught,hide,leave,hides,doors,go,path,near,rooms,rm,roomAt,cam,photo,lightning,director,solid,furn,I,size,use,get cand(){return cand},findCand,hold(v){useH=v},patrol,noise,msg,sleepers,restore,checkpoint,los,DIF,clock,pts,SPAWN,MID1};
+window.ETM={ren,learners,scene,WR,build,begin,start,TASKS,items,inter,get LV(){return LV},X,coats,lamps,G,P,E,S,K,step,lights,post,draw,camera,world,hud,ghost,him,caught,hide,leave,hides,doors,go,path,near,rooms,rm,roomAt,cam,photo,lightning,director,solid,furn,I,size,use,get cand(){return cand},findCand,hold(v){useH=v},patrol,noise,msg,sleepers,restore,checkpoint,los,DIF,clock,pts,SPAWN,MID1};
 build(1);size();mt();requestAnimationFrame(()=>{$('load').classList.add('hide');$('menu').classList.remove('hide');requestAnimationFrame(frame)});
 
 }

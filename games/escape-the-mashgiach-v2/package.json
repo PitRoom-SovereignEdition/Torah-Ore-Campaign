@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node tests/play.cjs"
+    "test": "node build.mjs && node tests/play.cjs",
+    "test:l2": "node build.mjs && node tests/play.cjs 1 \"\" l2",
+    "check:l2": "node build.mjs && node tests/l2check.cjs && node tests/doorcheck.cjs 1,2,3 l2 && node tests/aimsweep.cjs l2"
   },
   "devDependencies": {
     "three": "0.160.0"

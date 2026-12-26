@@ -4,7 +4,7 @@ const E={x:30.5,z:10.5,yaw:-PI/2,st:'wait',path:null,pi:0,t:0,sp:0,step:0,see:0,
 const G={on:0,paused:0,t:0,light:1,strikes:0,tens:0,busy:0,obj:'',seq:[],flash:0,shake:0,ds:0,buzz:0,nbuzz:150,nlt:22,dead:0,uses:{bed:0,closet:0},ev:{},win:0,grace:0,cl:0,f:{},nz:0,calm:0,chat:[],mute:0,why:'',cp:null,ti:0};
 const DF=()=>[.82,1,1.17][S.d];
 /* difficulty changes what he does, not only how fast he is */
-const DIF=()=>({search:[1,2,3][S.d],wait:[0,.5,.85][S.d],fake:[0,.35,.65][S.d],keysTell:S.d==0,penWarn:[3,1,0][S.d],quietMove:[1.3,.35,.2][S.d],lies:[0,1,3][S.d],memory:S.d>=1,lightsOff:S.d>=1,tea:[24,18,13][S.d],urn:[18,15,12][S.d],round:[1.05,1.25,1.4][S.d],sweepPeek:S.d==2,buzz:[2,3.2,4][S.d]});
+const DIF=()=>({search:[1,2,3][S.d],wait:[0,.5,.85][S.d],fake:[0,.35,.65][S.d],keysTell:S.d==0,penWarn:[3,1,0][S.d],quietMove:[1.3,.35,.2][S.d],lies:[0,1,3][S.d],memory:S.d>=1,lightsOff:S.d>=1,tea:[24,18,13][S.d],urn:[18,15,12][S.d],round:[1.05,1.25,1.4][S.d],sweepPeek:S.d==2,buzz:[2,3.2,4][S.d],listen:[1.6,2.4,3.2][S.d],ln:[2.4,1.6,1][S.d],brk:[50,40,32][S.d],pry:[15,17,19][S.d],bimahSp:[.55,.62,.7][S.d],rush:[2.2,2.6,2.9][S.d]});
 const clockAt=t=>{const m=67+(t/15|0);return(m/60|0)+':'+String(m%60).padStart(2,'0')};
 const clock=()=>clockAt(G.t);
 const after=(s,f)=>G.seq.push({t:G.t+s,f});
@@ -13,17 +13,18 @@ const val=f=>typeof f=='function'?f():f;
 const own=()=>G.own;
 
 /* ---------- where things are, in the words the boys use ---------- */
-function locName(x,z){const r=roomAt(x,z);if(r)return r.n.length>2?'in the '+r.n.toLowerCase().replace('his ',''):'in '+r.n;
- let hall='hall';if(LV==1)hall=z<12.5?'front hall':z>17.5?'back hall':x<4.5?'west corridor':'east corridor';
+const RN={Seforim:'seforim room',Coats:'coat room',Electric:'electric room',Store:'store room',Linen:'linen room','His office':'office',Entry:'entry'},rn=n=>n.length>2?'the '+(RN[n]||n.toLowerCase()):n;
+function locName(x,z){const r=roomAt(x,z);if(r)return 'in '+rn(r.n);
+ let hall='hall';if(LV==1)hall=z<12.5?'front hall':z>17.5?'back hall':x<4.5?'west corridor':'east corridor';else{hall='beis medrash';if(hyp(x-22.5,z-15)<4.6)return 'by the bimah'}
  const fd=doors.filter(d=>!d.fire&&rm(d.r)).map(d=>({d,q:hyp(d.cx-x,d.cz-z)})).sort((a,b)=>a.q-b.q)[0];
- if(fd&&fd.q<3.6){const n=rm(fd.d.r).n;return 'in the '+hall+' by '+(n.length>2?'the '+n.toLowerCase().replace('his ',''):n)}
+ if(fd&&fd.q<3.6)return 'in the '+hall+' by '+rn(rm(fd.d.r).n);
  return 'in the '+hall}
 
 /* ---------- group chat on the phone ---------- */
 function msg(who,txt,img,hold=7,o={}){if(S.mute&&!o.force){G.missed=(G.missed||0)+1;G.chat.push({who,txt:(txt||'(photo)')+'  [missed: chat was off]',t:clock()});return}
  X.buzz();if(G.on&&!o.quiet)noise(P.x,P.z,DIF().buzz*(P.hid?1.25:1),'your phone buzzed',1);
  const m=document.createElement('div');m.className='m'+(who=='Unknown number'?' u':'');const b=document.createElement('b');b.textContent=who;m.append(b,txt||'');if(img){const i=new Image;i.src=img;i.alt='Photo of you from behind';m.append(i)}
- const q=$('msgs');q.prepend(m);while(q.children.length>3)q.lastChild.remove();after(hold,()=>m.remove());G.chat.push({who,txt:txt||'(photo)',t:clock()})}
+ const q=$('msgs');q.prepend(m);/* a short landscape phone screen keeps one message, so the stick stays clear */while(q.children.length>(innerHeight<520?1:3))q.lastChild.remove();after(hold,()=>m.remove());G.chat.push({who,txt:txt||'(photo)',t:clock()})}
 const mt=()=>{$('bM').textContent=S.mute?'Chat off':'Chat on';$('bM').classList.toggle('off',!!S.mute)};
 function mute(){S.mute=!S.mute;saveS();mt();if(S.mute){$('msgs').innerHTML=''}if(G.on)say(S.mute?'Group chat muted. No buzzing, but you will miss where they see him.':'Group chat on. Every message buzzes, and he can hear it.',4)}
 
@@ -48,7 +49,8 @@ function hideNote(){if(!G.note)return;G.note=0;$('note').classList.add('hide')}
 /* ---------- items ---------- */
 const items=[];const glowT=tex(cv(64,64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'rgba(255,244,205,.95)');q.addColorStop(.25,'rgba(255,236,180,.35)');q.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=q;g.fillRect(0,0,64,64)}));
 const avail=o=>!o.avail||o.avail();
-function item(o){items.push(o);if(o.m)scene.add(o.m);if(o.m&&!o.dim){o.gl=new T.Sprite(new T.SpriteMaterial({map:glowT,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}));o.gl.position.set(o.m.position.x,o.m.position.y+(o.gy||.06),o.m.position.z);const z=o.id?.75:.4;o.gl.scale.set(z,z,z);scene.add(o.gl)}inter.push(o);return o}
+/* small things in the dark (dim) only glint when your light is on them */
+function item(o){items.push(o);if(o.m)scene.add(o.m);if(o.m){if(o.dim)o.glint=1;o.gl=new T.Sprite(new T.SpriteMaterial({map:glowT,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}));o.gl.position.set(o.m.position.x,o.m.position.y+(o.gy||.06),o.m.position.z);const z=o.glint?.42:o.id?.75:.4;o.gl.scale.set(z,z,z);scene.add(o.gl)}inter.push(o);return o}
 function clearItems(){for(const o of items){if(o.m)scene.remove(o.m);if(o.gl)scene.remove(o.gl);const i=inter.indexOf(o);if(i>=0)inter.splice(i,1)}items.length=0}
 function drop(o){const i=inter.indexOf(o);if(i>=0)inter.splice(i,1);if(o.m)scene.remove(o.m);if(o.gl)scene.remove(o.gl);const j=items.indexOf(o);if(j>=0)items.splice(j,1)}
 function syncItems(){for(const o of items){const a=avail(o);if(o.m)o.m.visible=a;if(o.gl&&!a)o.gl.visible=false}}

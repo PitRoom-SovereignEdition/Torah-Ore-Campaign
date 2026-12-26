@@ -1,11 +1,12 @@
-// Plays Level 1 start to finish through the real controls (see bot.js) and saves screenshots.
+// Plays a level start to finish through the real controls (see bot.js) and saves screenshots.
+// node tests/play.cjs <difficulty 0-2> [outdir] [l2] [touch|portrait]   (CHOICE=power|force picks the Level 2 ending)
 const {open}=require('./lib.cjs');const fs=require('fs');const path=require('path');
-const diff=+(process.argv[2]??1),out=process.argv[3]||'/tmp/claude-0/s/295103137687/scratchpad/shots/run'+diff,touch=process.argv.includes('touch')||process.argv.includes('portrait'),portrait=process.argv.includes('portrait');
+const diff=+(process.argv[2]??1),out=process.argv[3]||'/tmp/claude-0/s/295103137687/scratchpad/shots/run'+diff,touch=process.argv.includes('touch')||process.argv.includes('portrait'),portrait=process.argv.includes('portrait'),lv2=process.argv.includes('l2');
 fs.mkdirSync(out,{recursive:true});
 (async()=>{const {b,p,errs,net}=await open({touch,w:portrait?412:touch?915:1280,h:portrait?915:touch?412:720});const press=sel=>touch?p.tap(sel):p.click(sel);
  /* difficulty through the real settings screen */
  await press('#opt');await p.selectOption('#sD',String(diff));await press('#back');
- await press('#go');await p.waitForFunction(()=>ETM.G.on==1,null,{timeout:30000});
+ await press(lv2?'#go2':'#go');await p.waitForFunction(()=>ETM.G.on==1,null,{timeout:30000});if(process.env.CHOICE)await p.evaluate(c=>{window.BOTCHOICE=c},process.env.CHOICE);
  await p.evaluate(()=>{ETM.G.dev=1});await p.addScriptTag({path:path.join(__dirname,'bot.js')});if(touch)await p.evaluate(()=>BOT.setTouch(1));if(process.env.DBG)await p.evaluate(()=>{window.DBG=1});
  let n=0,caught=0;const t0=Date.now();
  const snap=async name=>{await p.evaluate(()=>BOT.render());const f=path.join(out,String(++n).padStart(2,'0')+'-'+name+'.png');await p.screenshot({path:f});return f};

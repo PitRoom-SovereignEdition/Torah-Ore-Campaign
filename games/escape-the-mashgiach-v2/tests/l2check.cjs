@@ -1,0 +1,37 @@
+// Level 2 mechanics check: sets up each situation directly (dev hooks) and checks what he does.
+// The full playthroughs (play.cjs l2) use only the real controls; this covers what a playthrough may not trigger.
+const {open}=require('./lib.cjs');
+(async()=>{const {b,p,errs,net}=await open();await p.click('#go2');await p.waitForFunction(()=>ETM.G.on==1&&ETM.LV==2,null,{timeout:60000});
+ const r=await p.evaluate(()=>{const {G,P,E,items}=ETM;const $=id=>document.getElementById(id);G.dev=1;const out=[],ok=(n,c,x='')=>out.push((c?'OK   ':'FAIL ')+n+(x?'  ('+x+')':''));
+  const run=(s,f)=>{for(let i=0;i<s*30;i++){ETM.step(1/30);if(f&&f())return true}return false};const it=id=>items.find(o=>o.id==id);
+  const reset=()=>{G.seq.length=0;G.why='';G.calm=0;G.grace=0;Object.assign(E,{st:'bimah',home:'bimah',bk:null,sc:null,path:null,mur:0,freeze:0});P.hid=null;G.light=0};
+  run(1);
+  /* A: light on a learner */reset();Object.assign(E,{x:40.5,z:12.5});Object.assign(P,{x:4.4,z:13.6,yaw:0,pitch:-.15,crouch:0});G.light=1;
+  const a=run(4,()=>E.st=='investigate');ok('light on a learner: he comes to look',a&&/learner went quiet/.test(G.why),G.why+' / '+E.st);G.light=0;
+  /* B: he listens at a corner */reset();Object.assign(E,{x:19.5,z:12.5,bk:0,bs:1,bsi:1,t:0,bl:3});E.st='bimah';Object.assign(P,{x:19.5,z:17.8,yaw:0,crouch:0});
+  window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD',bubbles:true}));const bq=run(1.5,()=>E.st=='investigate');window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyD',bubbles:true}));
+  ok('moving while he listens: he hears it',bq&&/stood still and listened/.test(G.why),G.why+' / '+E.st);
+  reset();Object.assign(E,{x:19.5,z:12.5,bk:0,bs:1,bsi:1,t:0,bl:3});Object.assign(P,{x:19.5,z:17.8,yaw:0,crouch:1,vx:0,vz:0,moving:0});run(.5);Object.assign(E,{x:19.5,z:12.5,st:'bimah',bk:0,bs:1,bsi:1,t:0,bl:3,path:null});G.why='';const bs=run(2.5,()=>E.st=='investigate');ok('crouched and still while he listens: safe',!bs&&E.st!='chase',E.st+' '+G.why);
+  /* C: the payphone lure and the call back */reset();G.ti=5;G.guard={x:40.5,z:19.6,yaw:-Math.PI/2,leg:-1};Object.assign(E,{x:40.5,z:19.6,st:'guard',home:'guard',atG:1,t:0,leg:99});Object.assign(P,{x:24.5,z:26.6,yaw:0});
+  it('wphone').use();const c1=run(5,()=>E.st=='lured');ok('the payphone rings: he goes to answer',c1,E.st);
+  const c2=run(60,()=>G.f.answered);run(.5);ok('he answers it (task 6 done)',c2&&G.ti==6,'ti '+G.ti+' at '+E.x.toFixed(1)+','+E.z.toFixed(1));
+  const c3=run(ETM.DIF().tea+8,()=>G.f.cb);ok('he calls back the tea room phone',c3&&E.st=='investigate'&&/called back/.test(G.why),G.why);
+  /* D: power on, the countdown, the breaker trips */reset();G.ti=6;P.spare=1;P.key=1;G.f.sp2=1.4;Object.assign(E,{x:1.6,z:4.5,st:'lured',home:'guard',ls:1,t:0});Object.assign(P,{x:4.5,z:26.3,yaw:0});
+  it('box2').use();const sd=ETM.doors.find(d=>d.r=='s3');ok('power on: lights, countdown, basement unlockable',G.f.power&&G.cdEnd>G.t&&G.bright>0&&sd.need()=='', 'cd '+(G.cdEnd-G.t).toFixed(0)+' need '+JSON.stringify(sd.need()));
+  run(ETM.DIF().brk+1);ok('the breaker trips if you are too slow',!G.f.power&&G.f.trips==1&&G.bright==0&&sd.need()!='',sd.need());
+  ok('cool-down before the switch can be thrown again',!it('box2').can()&&(run(7),it('box2').can()));
+  ok('after a trip the payphone can be called once more',it('wphone').avail()&&/again/.test(it('wphone').label()));it('wphone').use();ok('...and then not a third time',!it('wphone').avail());
+  /* E: wrong coats */reset();G.ti=4;P.spare=0;P.key=0;G.f.wrong=0;const wrong=ETM.coats.filter(c=>!c.his).slice(0,2);const n0=out.length;
+  const cw=items.filter(o=>o.coat&&wrong.includes(o.coat));cw[0].use();ok('wrong coat: a name in the collar and a rattle',G.f.wrong==1&&/Not his/.test($('sub').textContent),$('sub').textContent);
+  cw[1].use();run(3);ok('after two wrong coats the unknown number hints',[...document.querySelectorAll('#msgs .m')].some(m=>/nobody signed for/.test(m.textContent)));
+  const hc=items.find(o=>o.coat&&o.coat.his);hc.use();ok('his coat: spare fuses and his key',P.spare&&P.key);
+  /* F: the sixth learner */reset();G.f.bang=1;const x6=ETM.learners.find(l=>l.extra);Object.assign(P,{x:13.5,z:25,yaw:Math.PI});run(1);ok('after the bang a sixth learner sits by the electric room',x6.g.visible);
+  Object.assign(P,{x:3.6,z:21,yaw:0,pitch:-.2});run(2);ok('...and is gone when you walk up to him',!x6.g.visible);
+  /* G: an awake learner says your name */reset();const l0=ETM.learners[0];l0.awake=1;l0.said=0;Object.assign(E,{x:40.5,z:12.5});Object.assign(P,{x:4.4,z:13.2,yaw:Math.PI/2,crouch:0});const g=run(2,()=>/Who is walking|Someone is up/.test($('sub').textContent));
+  ok('a learner you woke calls out when you pass standing',g,$('sub').textContent);l0.awake=0;
+  /* H: the fuse box bangs: checkpoint, he runs, then guards the electric room */reset();G.ti=3;P.spare=0;P.key=0;G.f.boxRead=1;G.f.f1=1;G.f.f2=1;G.f.fitP=2.8;G.f.bang=0;G.cph=null;Object.assign(E,{x:25.5,z:12.5});Object.assign(P,{x:16.5,z:24.5,yaw:-Math.PI/2});
+  it('box').use();ETM.hide(ETM.hides.find(h=>h.bx==17.5&&h.bz==24.5));ok('the main switch bangs: mid checkpoint, he runs',G.cp&&G.cp.mid&&E.st=='script',E.st);
+  const h=run(80,()=>G.ti==4);ok('he searches, then guards the electric room door (task 4 done)',h,E.st+' '+E.x.toFixed(1)+','+E.z.toFixed(1));
+  ok('the unknown number joined the chat',G.cph=='C');
+  return out});
+ console.log(r.join('\n'));console.log('errors',errs);console.log('network',net.length);await b.close()})();
